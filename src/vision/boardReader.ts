@@ -4,7 +4,7 @@ import { cropAround, type Framing, FRAMINGS, straighten } from "./framing";
 import { averageCorners, rotateCorners, turnsBetween } from "./geometry";
 import { type Probabilities, rotate } from "./reading";
 
-const MODEL_URL = "models/chesscam-mobilenetv4-320-v6-cal-int8.tflite";
+const MODEL_URL = "models/chesscam-mobilenetv4-320-v6-cal-int8-webgpu.tflite";
 /** How long the last place of the board is kept without seeing the board in it. */
 const LOST_MS = 2500;
 /** The model's own doubt about where the squares are, in squares, under which it is believed (from its card). */
