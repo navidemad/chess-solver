@@ -1,4 +1,4 @@
-import type { Photo } from "./boardReader";
+import type { Photo } from "./frame";
 
 export const openCamera = async (): Promise<MediaStream> => {
   // Browsers hide the camera from pages not served over HTTPS

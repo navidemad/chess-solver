@@ -33,6 +33,20 @@ describe("readBoard", () => {
     c1[LABELS.indexOf("B")] = 0.38;
     expect(readBoard(probabilities).squares[squareIndex("c1")]).toBe("B");
   });
+
+  const doubt = (square: string, likely: Record<string, number>) => {
+    const probabilities = seen(START_SQUARES).map((p) => [...p]);
+    for (const [piece, p] of Object.entries(likely)) (probabilities[squareIndex(square)] as number[])[LABELS.indexOf(piece)] = p;
+    return readBoard(probabilities).squares[squareIndex(square)];
+  };
+
+  it("reads a doubtful second queen as the pawn it most often is, from low on the side", () => {
+    expect(doubt("e7", { q: 0.55, p: 0.4 })).toBe("p");
+  });
+
+  it("still believes in a promoted queen that is plain to see", () => {
+    expect(doubt("e5", { ".": 0.01, q: 0.97 })).toBe("q");
+  });
 });
 
 describe("rotate", () => {

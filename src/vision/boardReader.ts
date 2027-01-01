@@ -1,31 +1,67 @@
 import { type Corners, type Detection, loadModel, type Model, type Point, type Roi } from "@chesscam/recorder";
-import { averageCorners, cropAround, FRAMINGS, type Framing } from "./geometry";
-import type { Probabilities } from "./reading";
+import { checkerScore, Frame, type Photo, type Source, STRAIGHT_SIZE } from "./frame";
+import { cropAround, type Framing, FRAMINGS, straighten } from "./framing";
+import { averageCorners, rotateCorners, turnsBetween } from "./geometry";
+import { type Probabilities, rotate } from "./reading";
 
 const MODEL_URL = "models/chesscam-mobilenetv4-320-v6-cal-int8.tflite";
 /** How long the last place of the board is kept without seeing the board in it. */
 const LOST_MS = 2500;
-
-export type Source = HTMLVideoElement | Photo;
-/** A still image, with the two properties the model reads on a video. */
-export type Photo = HTMLCanvasElement & { videoWidth: number; videoHeight: number };
+/** The model's own doubt about where the squares are, in squares, under which it is believed (from its card). */
+const SURE_PLACE = 0.6;
+/** Above it, light and dark squares alternate well enough to prove that the board is there: wrong places reach 0.5. */
+const CHECKERED = 0.65;
 
 export interface BoardRead {
   corners: Corners<Point>;
   probabilities: Probabilities;
 }
 
+/** A read turned as the board was first seen, with the quarter turns the model would have given it instead. */
+export interface Aligned extends BoardRead {
+  turns: number;
+  weight: number;
+}
+
 export const loadReader = async (): Promise<BoardReader> =>
   new BoardReader(await loadModel({ modelUrl: MODEL_URL, wasmUrl: LITERT_PATH }));
 
-/** A sharp enough fit: most of the 64 squares agree, and the model knows where they are (thresholds of its card). */
-const fits = ({ board }: Detection, maxSigma: number): Corners<Point> | null =>
-  board !== null && board.inliers >= 40 && board.sigma <= maxSigma ? board.corners : null;
+/**
+ * Where the board is, and which way round. With few pieces left, the model knows where the squares are but not which
+ * side is White's, and can change its mind with each framing: the reads vote.
+ */
+export class Place {
+  corners: Corners<Point>;
+  /** Whether a1 is dark as the board was first seen, or null when the squares are too hard to tell apart. */
+  #a1Dark: boolean | null;
+  #votes = [0, 0, 0, 0];
+  #count = 0;
 
-/** Finds the board in an image, then reads it from a closer crop: a small board is misread in the whole image. */
+  constructor(corners: Corners<Point>, score: number) {
+    this.corners = corners;
+    this.#a1Dark = Math.abs(score) < CHECKERED ? null : score > 0;
+  }
+
+  vote({ turns, weight }: Aligned): void {
+    // Once every framing has voted the side is settled, so that the user can turn the board for good
+    if (this.#count++ < FRAMINGS.length) this.#votes[turns] = (this.#votes[turns] ?? 0) + weight;
+  }
+
+  get turns(): number {
+    // A quarter turn changes the colour of a1, so the squares rule out half of the answers
+    const allowed = [0, 1, 2, 3].filter((t) => this.#a1Dark === null || (t % 2 === 0) === this.#a1Dark);
+    return allowed.reduce((a, b) => ((this.#votes[b] ?? 0) > (this.#votes[a] ?? 0) ? b : a));
+  }
+
+  turned({ corners, probabilities }: BoardRead): BoardRead {
+    return { corners: rotateCorners(corners, this.turns), probabilities: rotate(probabilities, this.turns) };
+  }
+}
+
+/** Finds the board in an image, then reads it from closer: a small board is misread in the whole image. */
 export class BoardReader {
   #model: Model;
-  #corners: Corners<Point> | null = null;
+  #place: Place | null = null;
   #seen = 0;
   #reads = 0;
 
@@ -34,49 +70,81 @@ export class BoardReader {
   }
 
   forget(): void {
-    this.#corners = null;
+    this.#place = null;
   }
 
   /** Reads one image of a video. Each call frames the board differently, for the reads to be worth averaging. */
   async read(source: Source): Promise<BoardRead | null> {
-    if (this.#corners === null) {
-      this.#corners = await this.#find(source);
-      if (this.#corners === null) return null;
+    const frame = new Frame(source);
+    if (this.#place === null) {
+      this.#place = await this.#find(frame);
+      if (this.#place === null) return null;
       this.#seen = performance.now();
     }
-    const read = await this.#readAt(source, this.#corners, FRAMINGS[this.#reads++ % FRAMINGS.length] as Framing);
-    if (read !== null) {
-      this.#seen = performance.now();
-      this.#corners = read.corners;
-    } else if (performance.now() - this.#seen > LOST_MS) this.#corners = null;
-    return read;
+    const place = this.#place;
+    const read = await this.#readAt(frame, place.corners, FRAMINGS[this.#reads++ % FRAMINGS.length] as Framing);
+    if (read === null) {
+      if (performance.now() - this.#seen > LOST_MS) this.#place = null;
+      return null;
+    }
+    this.#seen = performance.now();
+    place.corners = read.corners;
+    place.vote(read);
+    return place.turned(read);
   }
 
   /** Reads a still image in every framing, as there is no next image to make up for a mistake. */
   async readPhoto(photo: Photo): Promise<{ corners: Corners<Point>; reads: Probabilities[] } | null> {
-    const rough = await this.#find(photo);
-    if (rough === null) return null;
-    // The whole image places the board too roughly to frame it well
-    const first = await this.#readAt(photo, rough, FRAMINGS[0] as Framing);
-    if (first === null) return null;
-    const reads: BoardRead[] = [];
+    const frame = new Frame(photo);
+    const place = await this.#find(frame);
+    if (place === null) return null;
+    const reads: Aligned[] = [];
     for (const framing of FRAMINGS) {
-      const read = await this.#readAt(photo, first.corners, framing);
-      if (read !== null) reads.push(read);
+      const read = await this.#readAt(frame, place.corners, framing);
+      if (read === null) continue;
+      reads.push(read);
+      place.vote(read);
     }
-    const kept = reads.length > 0 ? reads : [first];
-    return { corners: averageCorners(kept.map((r) => r.corners)), reads: kept.map((r) => r.probabilities) };
+    if (reads.length === 0) return null;
+    const turned = reads.map((read) => place.turned(read));
+    return { corners: averageCorners(turned.map((r) => r.corners)), reads: turned.map((r) => r.probabilities) };
   }
 
-  async #readAt(source: Source, board: Corners<Point>, framing: Framing): Promise<BoardRead | null> {
-    const detection = await this.#detect(source, cropAround(board, framing));
-    const corners = fits(detection, 0.6);
-    return corners === null ? null : { corners, probabilities: detection.update };
+  async #find(frame: Frame): Promise<Place | null> {
+    const rough = (await this.#detect(frame.source, null)).board;
+    if (rough === null || rough.inliers < 40) return null;
+    // The whole image places the board too roughly to frame it well
+    const near = (await this.#detect(frame.source, cropAround(rough.corners, FRAMINGS[0] as Framing))).board;
+    if (near === null || near.inliers < 40) return null;
+    if (!this.#isBoard(frame, near.corners, near.sigma)) return null;
+    return new Place(near.corners, checkerScore(frame.pixels, near.corners));
   }
 
-  // From the whole image only a rough fit is asked for, as a crop is read next
-  async #find(source: Source): Promise<Corners<Point> | null> {
-    return fits(await this.#detect(source, null), 1.5);
+  // The model also doubts when it cannot tell which side is White's: the squares themselves then show the board
+  #isBoard(frame: Frame, corners: Corners<Point>, sigma: number): boolean {
+    return sigma <= SURE_PLACE || Math.abs(checkerScore(frame.pixels, corners)) >= CHECKERED;
+  }
+
+  async #readAt(frame: Frame, board: Corners<Point>, framing: Framing): Promise<Aligned | null> {
+    let detection: Detection;
+    let corners: Corners<Point> | undefined;
+    if (framing.straight) {
+      const { image, back } = frame.redraw(straighten(board, framing, STRAIGHT_SIZE));
+      detection = await this.#detect(image, null);
+      corners = detection.board?.corners.map(([x, y]) => back(x, y)) as Corners<Point> | undefined;
+    } else {
+      detection = await this.#detect(frame.source, cropAround(board, framing));
+      corners = detection.board?.corners;
+    }
+    if (detection.board === null || corners === undefined || detection.board.inliers < 40) return null;
+    const turns = turnsBetween(corners, board);
+    if (turns === null || !this.#isBoard(frame, corners, detection.board.sigma)) return null;
+    return {
+      corners: rotateCorners(corners, turns),
+      probabilities: rotate(detection.update, turns),
+      turns: (4 - turns) % 4,
+      weight: 1 / (0.1 + detection.board.sigma)
+    };
   }
 
   #detect(source: Source, crop: Roi | null): Promise<Detection> {

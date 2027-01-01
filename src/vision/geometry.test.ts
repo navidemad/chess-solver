@@ -1,6 +1,6 @@
 import type { Corners, Point } from "@chesscam/recorder";
 import { describe, expect, it } from "vitest";
-import { arrowOutline, projection, rotateCorners, steady } from "./geometry";
+import { arrowOutline, mapping, projection, rotateCorners, steady, turnsBetween } from "./geometry";
 
 // A board seen at an angle: the far side is shorter
 const CORNERS: Corners<Point> = [[300, 200], [700, 200], [900, 700], [100, 700]];
@@ -48,5 +48,24 @@ describe("steady", () => {
   });
   it("does not drag behind when the camera moves", () => {
     expect(steady(CORNERS, shifted(200))).toEqual(shifted(200));
+  });
+});
+
+describe("mapping", () => {
+  it("comes back to the same point, so that a board found in a redrawn image is placed right in the real one", () => {
+    const square: Corners<Point> = [[0, 0], [640, 0], [640, 640], [0, 640]];
+    near(mapping(square, CORNERS)(...mapping(CORNERS, square)(420, 510)), [420, 510]);
+  });
+});
+
+describe("turnsBetween", () => {
+  it("recognises the same board read with another side as rank 8", () => {
+    for (const quarters of [0, 1, 2, 3]) {
+      const turns = turnsBetween(rotateCorners(CORNERS, quarters), CORNERS);
+      expect(turns).toBe((4 - quarters) % 4);
+    }
+  });
+  it("refuses a board found elsewhere, which would move the pieces to other squares", () => {
+    expect(turnsBetween(CORNERS.map(([x, y]) => [x + 250, y]) as Corners<Point>, CORNERS)).toBeNull();
   });
 });

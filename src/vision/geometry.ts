@@ -1,10 +1,15 @@
-import type { Corners, Point, Roi } from "@chesscam/recorder";
+import type { Corners, Point } from "@chesscam/recorder";
 
-/** Maps a point of the board, in squares from a8's outer corner (x along the files, y down the ranks), to the image. */
-export type Projection = (x: number, y: number) => Point;
+/** A perspective, as the nine numbers of its matrix, row by row. */
+export type Matrix = readonly [number, number, number, number, number, number, number, number, number];
 
-/** The perspective that puts the board's corners (a8, h8, h1, a1) where the camera sees them. */
-export const projection = ([a8, h8, h1, a1]: Corners<Point>): Projection => {
+const apply = ([a, b, c, d, e, f, g, h, i]: Matrix, x: number, y: number): Point => {
+  const w = g * x + h * y + i;
+  return [(a * x + b * y + c) / w, (d * x + e * y + f) / w];
+};
+
+/** The perspective that takes the unit square, clockwise from its origin, to four points. */
+const fromUnit = ([a8, h8, h1, a1]: Corners<Point>): Matrix => {
   const dx1 = h8[0] - h1[0];
   const dy1 = h8[1] - h1[1];
   const dx2 = a1[0] - h1[0];
@@ -14,15 +19,60 @@ export const projection = ([a8, h8, h1, a1]: Corners<Point>): Projection => {
   const det = dx1 * dy2 - dx2 * dy1;
   const g = (sx * dy2 - dx2 * sy) / det;
   const h = (dx1 * sy - sx * dy1) / det;
-  return (x, y) => {
-    const u = x / 8;
-    const v = y / 8;
-    const w = g * u + h * v + 1;
-    return [
-      ((h8[0] - a8[0] + g * h8[0]) * u + (a1[0] - a8[0] + h * a1[0]) * v + a8[0]) / w,
-      ((h8[1] - a8[1] + g * h8[1]) * u + (a1[1] - a8[1] + h * a1[1]) * v + a8[1]) / w
-    ];
-  };
+  return [
+    h8[0] - a8[0] + g * h8[0], a1[0] - a8[0] + h * a1[0], a8[0],
+    h8[1] - a8[1] + g * h8[1], a1[1] - a8[1] + h * a1[1], a8[1],
+    g, h, 1
+  ];
+};
+
+// Up to a factor, which a perspective ignores
+const inverse = ([a, b, c, d, e, f, g, h, i]: Matrix): Matrix => [
+  e * i - f * h, c * h - b * i, b * f - c * e,
+  f * g - d * i, a * i - c * g, c * d - a * f,
+  d * h - e * g, b * g - a * h, a * e - b * d
+];
+
+/** Maps a point of the board, in squares from a8's outer corner (x along the files, y down the ranks), to the image. */
+export type Projection = (x: number, y: number) => Point;
+
+/** The perspective that puts the board's corners (a8, h8, h1, a1) where the camera sees them. */
+export const projection = (corners: Corners<Point>): Projection => {
+  const matrix = fromUnit(corners);
+  return (x, y) => apply(matrix, x / 8, y / 8);
+};
+
+const times = (a: Matrix, b: Matrix): Matrix => {
+  const at = (row: number, column: number) =>
+    [0, 1, 2].reduce((sum, k) => sum + (a[3 * row + k] ?? 0) * (b[3 * k + column] ?? 0), 0);
+  return [at(0, 0), at(0, 1), at(0, 2), at(1, 0), at(1, 1), at(1, 2), at(2, 0), at(2, 1), at(2, 2)];
+};
+
+/** The perspective that moves four points onto four others, as a matrix. */
+export const mappingMatrix = (from: Corners<Point>, to: Corners<Point>): Matrix => times(fromUnit(to), inverse(fromUnit(from)));
+
+/** The perspective that moves four points onto four others. */
+export const mapping = (from: Corners<Point>, to: Corners<Point>): Projection => {
+  const matrix = mappingMatrix(from, to);
+  return (x, y) => apply(matrix, x, y);
+};
+
+/** How tall the board looks for its width: about 1 from above, under a half from low on the side. */
+export const tallness = (corners: Corners<Point>): number => {
+  const side = (axis: 0 | 1) => Math.max(...corners.map((c) => c[axis])) - Math.min(...corners.map((c) => c[axis]));
+  return side(1) / side(0);
+};
+
+/**
+ * The quarter turns that bring `corners` onto `reference`, both being the same board read with another side as rank 8,
+ * or null when they are not the same place (a corner is off by more than a square and a half).
+ */
+export const turnsBetween = (corners: Corners<Point>, reference: Corners<Point>): number | null => {
+  const limit = (1.5 / 8) * Math.hypot(reference[0][0] - reference[2][0], reference[0][1] - reference[2][1]);
+  const off = (quarters: number) =>
+    Math.max(...rotateCorners(corners, quarters).map(([x, y], i) => Math.hypot(x - (reference[i]?.[0] ?? 0), y - (reference[i]?.[1] ?? 0))));
+  const best = [0, 1, 2, 3].reduce((a, b) => (off(b) < off(a) ? b : a));
+  return off(best) <= limit ? best : null;
 };
 
 /** The corners once the board is turned `quarters` quarter turns clockwise, as `rotate` does to the squares. */
@@ -67,34 +117,4 @@ export const arrowOutline = (project: Projection, uci: string, width: number): P
 export const squareOutline = (project: Projection, square: string): Point[] => {
   const [x, y] = centre(square);
   return [project(x - 0.5, y - 0.5), project(x + 0.5, y - 0.5), project(x + 0.5, y + 0.5), project(x - 0.5, y + 0.5)];
-};
-
-/** How a board is cut out of the image: the room left around it, and a shift, all as parts of the board's size. */
-export interface Framing {
-  pad: number;
-  dx: number;
-  dy: number;
-}
-
-/**
- * The model changes its mind about a hard square with the framing, far more than from one image to the next. Averaging
- * these twelve reads best on real photos; two neighbours in the list differ as much as they can.
- */
-export const FRAMINGS: readonly Framing[] = [[0, 0], [0.06, 0], [-0.06, 0], [0, 0.06]].flatMap(([dx = 0, dy = 0]) =>
-  [0.15, 0.08, 0.22].map((pad) => ({ pad, dx, dy }))
-);
-
-/** The part of the image to read for a board, with more room above it for the tall pieces. */
-export const cropAround = (corners: Corners<Point>, { pad, dx, dy }: Framing): Roi => {
-  const xs = corners.map(([x]) => x);
-  const ys = corners.map(([, y]) => y);
-  const [left, top] = [Math.min(...xs), Math.min(...ys)];
-  const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
-  const above = Math.max(pad * height, 0.25 * width);
-  return {
-    x: left + (dx - pad) * width,
-    y: top + dy * height - above,
-    width: width * (1 + 2 * pad),
-    height: height * (1 + pad) + above
-  };
 };
