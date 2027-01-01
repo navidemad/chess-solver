@@ -8,6 +8,9 @@ const PATHS = {
   photo: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01",
   diagram: "M4 4h16v16H4zM4 12h16M12 4v16",
   threat: "M12 3l9.5 17h-19zM12 10v4.5M12 17.3v.01",
+  share: "M12 15V3.5M8 7l4-4 4 4M7 11H5v9.5h14V11h-2",
+  close: "M6 6l12 12M18 6L6 18",
+  more: "M7 10l5 5 5-5",
   rotate: "M19 12a7 7 0 1 1-2.2-5.1M17 3v4.2h-4.2"
 } as const;
 
