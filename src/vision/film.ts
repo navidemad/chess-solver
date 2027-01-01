@@ -10,11 +10,13 @@ interface Film {
   onReady: () => void;
   /** Called for each image read, with null when no board is seen in it. */
   onRead: (read: BoardRead | null) => void;
+  /** Whether the position is still to be found: the board is then read as fast as the phone can. */
+  isHurried: () => boolean;
   signal: AbortSignal;
 }
 
 /** Films with the camera and reads the board, until `signal` stops it. Fails if the camera does. */
-export const film = async ({ video, getReader, onReady, onRead, signal }: Film): Promise<void> => {
+export const film = async ({ video, getReader, onReady, onRead, isHurried, signal }: Film): Promise<void> => {
   const stream = await openCamera();
   const tracks = stream.getTracks();
   const stop = () => {
@@ -43,12 +45,14 @@ export const film = async ({ video, getReader, onReady, onRead, signal }: Film):
     while (!signal.aborted) {
       if (tracks.some((track) => track.readyState === "ended")) throw new Error("La caméra s'est coupée. Rouvre-la pour continuer.");
       const started = performance.now();
+      let period = 1000 / MAX_FPS;
       if (!document.hidden && video.videoWidth > 0) {
         const read = await reader.read(video);
         if (signal.aborted) return;
         onRead(read);
+        if (read !== null && isHurried()) period = 0;
       }
-      await new Promise((resolve) => setTimeout(resolve, Math.max(30, 1000 / MAX_FPS - performance.now() + started)));
+      await new Promise((resolve) => setTimeout(resolve, Math.max(30, period - performance.now() + started)));
     }
   } finally {
     stop();

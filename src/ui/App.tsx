@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { squaresOf, turnOf } from "../chess/board";
+import { nextMoves } from "../chess/notation";
 import type { Photo } from "../vision/frame";
 import { tallness } from "../vision/geometry";
 import { Editor } from "./Editor";
@@ -45,6 +46,14 @@ export const App = () => {
   const [showPieces, setShowPieces] = useState(false);
   const { mode, loading, error, photo, seen, tracked, problem, analysis } = solver;
 
+  // For one position only: once a move is played, the best moves show again
+  const [follow, setFollow] = useState<{ fen: string; move: string } | null>(null);
+  const fen = problem === null ? tracked?.fen : undefined;
+  const followed = follow !== null && follow.fen === fen ? follow.move : null;
+  // By its first move, as a line can change rank while the engine thinks
+  const line = followed === null ? undefined : analysis?.lines.find((l) => l.moves[0] === followed);
+  const next = fen === undefined || line === undefined ? null : nextMoves(fen, line.moves);
+
   const status =
     error ??
     (loading
@@ -77,13 +86,13 @@ export const App = () => {
       <div className="view">
         <video ref={video} className="picture" playsInline muted hidden={mode !== "live"} />
         {photo !== null && <PhotoView photo={photo} />}
-        {seen !== null && <Overlay seen={seen} tracked={tracked} analysis={problem === null ? analysis : null} showThreat={showThreat} showPieces={showPieces} />}
+        {seen !== null && <Overlay seen={seen} tracked={tracked} analysis={problem === null ? analysis : null} next={next} showThreat={showThreat} showPieces={showPieces} />}
         {status !== null && <p className="status" role="status">{status}</p>}
       </div>
 
       <div className="panel">
         {tracked !== null && problem === null ? (
-          <Panel fen={tracked.fen} analysis={analysis} showThreat={showThreat} onThreat={setShowThreat} showPieces={showPieces} onPieces={setShowPieces} onTurn={solver.setTurn} />
+          <Panel fen={tracked.fen} analysis={analysis} followed={followed} next={next} onFollow={(move) => setFollow(move === null ? null : { fen: tracked.fen, move })} showThreat={showThreat} onThreat={setShowThreat} showPieces={showPieces} onPieces={setShowPieces} onTurn={solver.setTurn} />
         ) : (
           <p className="secondary">
             {problem !== null ? "La lecture est à corriger avant l'analyse." : "Le meilleur coup s'affichera ici."}

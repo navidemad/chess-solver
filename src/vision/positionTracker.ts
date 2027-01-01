@@ -1,5 +1,5 @@
 import { fenFor, followMoves, type Problem, type Squares, squaresOf, type Turn, turnOf } from "../chess/board";
-import { average, likeliest, type Probabilities, type Reading, readBoard, rotate } from "./reading";
+import { average, LABELS, likeliest, type Probabilities, type Reading, readBoard, rotate } from "./reading";
 
 /** Reads averaged together: one for each framing of the board (see FRAMINGS). */
 const WINDOW = 12;
@@ -11,6 +11,13 @@ const SURE_OF_CHANGE = 0.8;
 const SURE = 3;
 /** …and before believing any other: most often a hand is over the board. */
 const SURE_OF_JUMP = 7;
+
+/**
+ * How many times likelier another piece of the same colour must be to replace the one on a square. No move does that: it
+ * is a hesitation of the model, or a mistake to put right once it is clear.
+ */
+const SAME_COLOUR_ODDS = 5;
+const colourOf = (piece: string): "w" | "b" | null => (piece === "." ? null : piece === piece.toUpperCase() ? "w" : "b");
 
 export interface Tracked {
   fen: string;
@@ -44,7 +51,8 @@ export class PositionTracker {
       this.current = { fen: this.current.fen, confidence };
       return false;
     }
-    if (this.#count < SURE) return false;
+    // The first advice is the one that gets played: it waits for every framing, as a photo does
+    if (this.#count < SURE || (this.current === null && this.#reads.length < WINDOW)) return false;
     const followed = this.current === null ? null : followMoves(this.current.fen, squares);
     if (followed !== null) return this.#accept(followed, confidence);
     if (this.current !== null && this.#count < SURE_OF_JUMP) return false;
@@ -102,7 +110,20 @@ export class PositionTracker {
     const changed = recent.filter(({ piece, confidence }, i) => piece !== long[i]?.piece && confidence > SURE_OF_CHANGE);
     // What was read before the move no longer counts
     if (changed.length >= 2) this.#reads = this.#reads.slice(-RECENT);
-    return readBoard(average(this.#reads));
+    const read = average(this.#reads);
+    if (this.current === null) return readBoard(read);
+    const known = squaresOf(this.current.fen);
+    const { squares } = readBoard(
+      read.map((p, i) => {
+        const here = known[i] ?? ".";
+        return p.map((value, k) => {
+          const piece = LABELS[k] ?? ".";
+          return piece !== here && colourOf(piece) !== null && colourOf(piece) === colourOf(here) ? value / SAME_COLOUR_ODDS : value;
+        });
+      })
+    );
+    // This must not hide the doubt from the user
+    return { squares, confidence: squares.map((piece, i) => read[i]?.[LABELS.indexOf(piece)] ?? 0) };
   }
 
   #correct({ squares, confidence }: Reading): Reading {

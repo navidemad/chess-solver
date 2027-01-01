@@ -4,7 +4,7 @@ import type { Squares } from "../chess/board";
 export type Probabilities = readonly (readonly number[])[];
 
 // The recorder's label order
-const LABELS = ["b", "k", "n", "p", "q", "r", "B", "K", "N", "P", "Q", "R", "."];
+export const LABELS = ["b", "k", "n", "p", "q", "r", "B", "K", "N", "P", "Q", "R", "."];
 
 export interface Reading {
   squares: Squares;
