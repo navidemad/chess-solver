@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
 /** What Chrome sends when the app can be installed. Not in the standard types, as Safari has no such thing. */
@@ -19,9 +19,26 @@ const isInstalled = () => matchMedia("(display-mode: standalone)").matches;
 /** Only Safari on iPhone and iPad has this property. There, installing is done by hand from its menu. */
 const isApple = () => "standalone" in navigator;
 
+/** What to do on iPhone, where a page cannot open the install window itself. */
+const AppleSteps = ({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) => (
+  // A touch on the dialog itself, not on what it holds, is one outside the panel
+  <dialog ref={dialog} tabIndex={-1} className="steps" aria-labelledby="steps-title" onClick={(event) => event.target === dialog.current && dialog.current.close()}>
+    <div>
+      <h2 id="steps-title">Installer Coup d'œil</h2>
+      <ol>
+        <li><span>Touche <b>Partager</b>, souvent rangé dans le menu <Icon name="menu" /> ou <b>⋯</b> près de l'adresse.</span><Icon name="share" /></li>
+        <li><span>Touche <b>En voir plus</b> ou fais défiler, puis choisis <b>Sur l'écran d'accueil</b>.</span><Icon name="add" /></li>
+        <li><span>Touche <b>Ajouter</b>, en haut à droite.</span></li>
+      </ol>
+      <button type="button" className="primary" onClick={() => dialog.current?.close()}>J'ai compris</button>
+    </div>
+  </dialog>
+);
+
 /** Invites to put the app on the home screen, until it is there or the user says no. */
 export const InstallBanner = () => {
   const [ready, setReady] = useState(offer !== null);
+  const steps = useRef<HTMLDialogElement>(null);
   const [closed, setClosed] = useState(() => !isPhone() || isInstalled() || localStorage.getItem(REFUSED) !== null);
   useEffect(() => {
     const show = () => setReady(true);
@@ -31,19 +48,19 @@ export const InstallBanner = () => {
   if (closed || !(ready || isApple())) return null;
 
   const install = async () => {
-    await offer?.prompt();
+    if (offer === null) {
+      steps.current?.showModal();
+      // Else the browser picks the button, and rings it
+      steps.current?.focus();
+      return;
+    }
+    await offer.prompt();
     // The browser lets an offer be used only once
     offer = null;
     setClosed(true);
   };
   return (
     <aside className="install" aria-label="Installer l'app">
-      <img src="./icon.svg" alt="" width="44" height="44" />
-      <p>
-        <strong>Installe Coup d'œil</strong>
-        {ready ? "En plein écran, comme une vraie app." : <span>Touche <Icon name="share" /> Partager, puis « Sur l'écran d'accueil ».</span>}
-      </p>
-      {ready && <button type="button" onClick={install}>Installer</button>}
       <button
         type="button"
         className="install-close"
@@ -55,6 +72,10 @@ export const InstallBanner = () => {
       >
         <Icon name="close" />
       </button>
+      <img src="./icon.svg" alt="" width="48" height="48" />
+      <p><strong>Installe l'app</strong>Plein écran et hors ligne</p>
+      <button type="button" onClick={install}>Installer</button>
+      <AppleSteps dialog={steps} />
     </aside>
   );
 };
