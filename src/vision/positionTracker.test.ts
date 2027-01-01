@@ -76,19 +76,50 @@ describe("PositionTracker", () => {
     expect(tracker.current?.fen).toBe(START_FEN);
   });
 
-  it("does not swap a piece it hesitates on for another, which would change the advice with nothing moved", () => {
-    const tracker = new PositionTracker();
-    const hesitating = (bishop: number, pawn: number) =>
-      seen(put(START_SQUARES, { c8: ".", f7: "." })).map((p, i) =>
-        i === squareIndex("f5") ? [...LABELS].map((l) => (l === "b" ? bishop : l === "p" ? pawn : 0.01)) : p
-      );
-    for (let i = 0; i < 12; i++) tracker.push(hesitating(0.5, 0.4));
-    const first = tracker.current?.fen;
-    expect(first).toContain("/5b2/");
-    for (let i = 0; i < 30; i++) tracker.push(hesitating(0.38, 0.52));
-    expect(tracker.current?.fen).toBe(first);
-    // The doubt still shows
-    expect(tracker.current?.confidence[squareIndex("f5")]).toBeLessThan(0.5);
+  describe("with a bishop that could be a pawn", () => {
+    const hesitating = (square: string, bishop: number, pawn: number, board = put(START_SQUARES, { c8: ".", f7: "." })) =>
+      seen(board).map((p, i) => (i === squareIndex(square) ? [...LABELS].map((l) => (l === "b" ? bishop : l === "p" ? pawn : 0.01)) : p));
+    const repeat = (tracker: PositionTracker, read: Probabilities, times: number) => {
+      for (let i = 0; i < times; i++) tracker.push(read);
+    };
+
+    it("puts right a first reading that was a mistake, or the advice would stay wrong", () => {
+      const tracker = new PositionTracker();
+      repeat(tracker, hesitating("f5", 0.3, 0.45), 12);
+      expect(tracker.current?.fen).toContain("/5p2/");
+      expect(tracker.isUnsettled).toBe(true);
+      repeat(tracker, hesitating("f5", 0.5, 0.3), 48);
+      expect(tracker.current?.fen).toContain("/5b2/");
+    });
+
+    it("does not change its mind on a few reads, which would change the advice with nothing moved", () => {
+      const tracker = new PositionTracker();
+      repeat(tracker, hesitating("f5", 0.5, 0.35), 40);
+      const first = tracker.current?.fen;
+      repeat(tracker, hesitating("f5", 0.35, 0.5), 20);
+      expect(tracker.current?.fen).toBe(first);
+      // The doubt still shows
+      expect(tracker.current?.confidence[squareIndex("f5")]).toBeLessThan(0.5);
+    });
+
+    it("remembers what the piece is once it has moved", () => {
+      const tracker = new PositionTracker();
+      show(tracker, put(START_SQUARES, { c8: ".", f7: ".", f5: "b", e2: ".", e4: "P" }), 60);
+      tracker.setTurn("b");
+      // Where it lands, it looks more like a pawn: no move does that
+      repeat(tracker, hesitating("g6", 0.35, 0.5, put(START_SQUARES, { c8: ".", f7: ".", e2: ".", e4: "P" })), 60);
+      expect(tracker.current?.fen.split(" ").slice(0, 2)).toEqual(["rn1qkbnr/ppppp1pp/6b1/8/4P3/8/PPPP1PPP/RNBQKBNR", "w"]);
+    });
+
+    it("takes the user's word for good, and no longer asks to check", () => {
+      const tracker = new PositionTracker();
+      repeat(tracker, hesitating("f5", 0.45, 0.4), 12);
+      tracker.correct(squaresOf(tracker.current?.fen ?? ""), "w");
+      repeat(tracker, hesitating("f5", 0.3, 0.55), 100);
+      expect(tracker.current?.fen).toContain("/5b2/");
+      expect(tracker.current?.confidence[squareIndex("f5")]).toBe(1);
+      expect(tracker.isUnsettled).toBe(false);
+    });
   });
 
   it("ignores a hand passing over the board", () => {
@@ -101,7 +132,7 @@ describe("PositionTracker", () => {
 
   it("accepts a new position set up on the board, once it lasts", () => {
     const tracker = new PositionTracker();
-    show(tracker, START_SQUARES, 4);
+    show(tracker, START_SQUARES, FRAMINGS.length);
     const endgame = squaresOf("4k3/8/8/8/8/8/4P3/4K3");
     show(tracker, endgame, 15);
     expect(tracker.current?.fen).toContain("4k3/8/8/8/8/8/4P3/4K3 w");
