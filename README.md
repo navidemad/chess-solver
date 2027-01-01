@@ -1,4 +1,4 @@
-# Chess Solver
+# Coup d'œil
 
 **[Ouvrir l'app](https://navidemad.github.io/chess-solver/)** (à ouvrir sur un téléphone, puis « Sur l'écran d'accueil »)
 

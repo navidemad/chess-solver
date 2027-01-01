@@ -6,6 +6,7 @@ import { tallness } from "../vision/geometry";
 import { Diagram, Example } from "./Diagram";
 import { Editor } from "./Editor";
 import { Icon } from "./icons";
+import { InstallBanner } from "./InstallBanner";
 import { UNSURE } from "./pieces";
 import { Advised, EvaluationBar, PROBLEMS } from "./Sheet";
 import { Stage } from "./Stage";
@@ -39,7 +40,7 @@ export const App = () => {
   const [editing, setEditing] = useState(false);
   const [showThreat, setShowThreat] = useState(false);
   const [drawn, setDrawn] = useState(false);
-  const { mode, loading, error, photo, seen, tracked, problem, analysis } = solver;
+  const { mode, loading, error, photo, seen, tracked, problem, analysis, goHome } = solver;
 
   const fen = problem === null ? tracked?.fen : undefined;
   const advice = useMemo(() => (fen === undefined || analysis === null ? [] : adviseOn(fen, analysis.lines)), [fen, analysis]);
@@ -59,10 +60,31 @@ export const App = () => {
     if (seen !== null) setBelow(whiteBelow(seen.corners));
   }, [seen]);
 
+  // Each screen is a step in the history, for the phone's back button or gesture to leave it rather than the app
+  useEffect(() => {
+    const back = ({ state }: PopStateEvent) => {
+      setEditing(false);
+      if (state === null) goHome();
+    };
+    window.addEventListener("popstate", back);
+    return () => window.removeEventListener("popstate", back);
+  });
+  const enter = (screen: "board" | "editor") => {
+    if (history.state !== screen) history.pushState(screen, "");
+  };
+  const startLive = () => {
+    enter("board");
+    solver.startLive();
+  };
+  const openPhoto = (file: Blob) => {
+    enter("board");
+    void solver.openPhoto(file);
+  };
+
   const status =
     error ??
     (loading
-      ? mode === "photo" ? "Lecture de la photo…" : "Préparation de la caméra…"
+      ? mode === "photo" ? "Lecture de la photo…" : "Préparation de la caméra… La première fois est plus longue."
       : mode === "live" && seen === null
         ? "Cadre tout l'échiquier, plutôt d'en haut"
         : problem === null && tracked === null
@@ -74,12 +96,13 @@ export const App = () => {
   if (mode === "home") {
     return (
       <main className="home">
+        <InstallBanner />
         <Example />
         <div className="home-text">
           <h1>Le meilleur coup, sur ton échiquier</h1>
           {error !== null && <p className="home-error" role="alert">{error}</p>}
-          <button type="button" className="primary" onClick={solver.startLive}><Icon name="camera" />Ouvrir la caméra</button>
-          <PhotoButton onPhoto={solver.openPhoto}><Icon name="photo" />Choisir une photo</PhotoButton>
+          <button type="button" className="primary" onClick={startLive}><Icon name="camera" />Ouvrir la caméra</button>
+          <PhotoButton onPhoto={openPhoto}><Icon name="photo" />Choisir une photo</PhotoButton>
           <p className="home-note">Tout se passe dans ton navigateur, rien n'est envoyé. Pour jouer entre amis et s'entraîner, pas en partie officielle.</p>
         </div>
       </main>
@@ -110,12 +133,15 @@ export const App = () => {
           <p className="thinking">Les meilleurs coups s'afficheront ici.</p>
         )}
         <nav className="bar">
-          <button type="button" onClick={solver.goHome}><Icon name="back" />Accueil</button>
+          <button type="button" onClick={() => history.back()}><Icon name="back" />Accueil</button>
           <button type="button" className="flip" aria-pressed={diagram} disabled={tracked === null} onClick={() => setDrawn(!drawn)}><Icon name="diagram" />Diagramme</button>
           {mode === "live"
             ? <button type="button" className="main" onClick={solver.freeze} disabled={tracked === null}><Icon name="freeze" />Figer</button>
-            : <button type="button" className="main" onClick={solver.startLive}><Icon name="camera" />Caméra</button>}
-          <button type="button" className={problem !== null ? "urgent" : ""} onClick={() => setEditing(true)}>
+            : <button type="button" className="main" onClick={startLive}><Icon name="camera" />Caméra</button>}
+          <button type="button" className={problem !== null ? "urgent" : ""} onClick={() => {
+            enter("editor");
+            setEditing(true);
+          }}>
             <Icon name="fix" />Corriger
             {doubts > 0 && <span className="count"><span className="hidden">, cases à vérifier : </span>{doubts}</span>}
           </button>
@@ -128,10 +154,10 @@ export const App = () => {
           confidence={tracked?.confidence ?? EMPTY.map(() => 1)}
           turn={tracked === null ? "w" : turnOf(tracked.fen)}
           whiteBelow={below}
-          onCancel={() => setEditing(false)}
+          onCancel={() => history.back()}
           onDone={(squares, turn, quarters) => {
             solver.correct(squares, turn, quarters);
-            setEditing(false);
+            history.back();
           }}
         />
       )}

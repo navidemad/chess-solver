@@ -1,6 +1,7 @@
 {
-  "name": "Chess Solver",
-  "short_name": "Chess Solver",
+  "id": "./",
+  "name": "Coup d'œil : le meilleur coup sur ton échiquier",
+  "short_name": "Coup d'œil",
   "description": "Filme un vrai échiquier : le meilleur coup s'affiche dessus.",
   "lang": "fr",
   "start_url": "./",

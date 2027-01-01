@@ -86,6 +86,7 @@ export const Advised = ({ fen, advice, followed, next, onFollow, threat, showThr
                     {reasons.length > 0 && <span className="reasons">{reasons.map((reason, i) => (i === 0 ? reason : reason.charAt(0).toLowerCase() + reason.slice(1))).join(", ")}</span>}
                   </span>
                   <span className="choice-score">{formatScore(line.score)}</span>
+                  <Icon name="more" />
                 </button>
                 {open && (
                   <p className="sequence">
