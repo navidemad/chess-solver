@@ -1,0 +1,33 @@
+{
+  "name": "chess-solver",
+  "description": "Filme un vrai échiquier, le meilleur coup s'affiche dessus. Tout tourne sur le téléphone.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "check": "tsc && vitest run && vite build"
+  },
+  "dependencies": {
+    "@chesscam/recorder": "0.6.0",
+    "@litertjs/core": "2.6.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "stockfish": "19"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-sans": "^6.0.2",
+    "@fontsource/montserrat": "^6.0.2",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}

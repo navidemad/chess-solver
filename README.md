@@ -1,0 +1,41 @@
+# Chess Solver
+
+Filme un vrai échiquier avec ton téléphone : le meilleur coup s'affiche dessus, avec l'évaluation, les trois meilleures
+lignes et la menace adverse. Tout tourne dans le navigateur, aucune image ne quitte le téléphone.
+
+Pour l'analyse et l'entraînement : se faire aider pendant une partie officielle ou en ligne est de la triche.
+
+## Lancer
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run check    # types, tests, build
+```
+
+Sur un téléphone, la caméra exige une adresse en **HTTPS** : il faut déployer `dist/`, un simple site statique.
+`vercel.json` envoie les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieurs cœurs.
+
+## Comment ça marche
+
+| Étape | Code |
+| --- | --- |
+| Trouver le plateau, le recadrer, lire les 64 cases | `src/vision/boardReader.ts` |
+| Imposer les règles (un roi par camp, pas de pion sur les bords) | `src/vision/reading.ts` |
+| Ignorer les mains et le flou, suivre les coups et le trait, retenir les corrections | `src/vision/positionTracker.ts` |
+| Calculer les coups | `src/engine/engine.ts` |
+| Poser les flèches en perspective sur l'image | `src/vision/geometry.ts`, `src/ui/Overlay.tsx` |
+
+## Limites
+
+- Le modèle se trompe parfois d'une case, même en étant sûr de lui. « Montrer les pièces lues » sert à vérifier, et
+  « Corriger » à rectifier ; en mode caméra, la correction est retenue.
+- Une image ne dit pas qui doit jouer : au départ ce sont les blancs, puis le trait suit les coups filmés.
+- Le roque est supposé permis si le roi et la tour sont sur leur case de départ.
+
+## Licences
+
+GPL-3.0-or-later, à cause de [Stockfish.js](https://github.com/nmrugg/stockfish.js) (GPL-3.0). La lecture vient de
+[@chesscam/recorder](https://github.com/Pbatch/ChessCamRecorder) (MIT) et de son modèle
+[chesscam-mobilenetv4](https://huggingface.co/PBatch23888/chesscam-mobilenetv4) (MIT, sources des données dans
+`public/models/NOTICE`, dont certaines réservées à un usage non commercial).

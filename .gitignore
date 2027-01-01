@@ -1,0 +1,4 @@
+node_modules
+dist
+.pixel
+.DS_Store

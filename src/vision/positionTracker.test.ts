@@ -1,0 +1,100 @@
+import { START_FEN } from "@chesscam/recorder";
+import { describe, expect, it } from "vitest";
+import { type Squares, squareIndex, squaresOf, START_SQUARES } from "../chess/board";
+import { PositionTracker } from "./positionTracker";
+import { type Probabilities, readBoard, rotate } from "./reading";
+
+const LABELS = "bknpqrBKNPQR.";
+const seen = (squares: Squares, sure = 0.97): Probabilities =>
+  squares.map((piece) => [...LABELS].map((l) => (l === piece ? sure : (1 - sure) / 12)));
+const put = (squares: Squares, changes: Record<string, string>): Squares => {
+  const out = [...squares];
+  for (const [square, piece] of Object.entries(changes)) out[squareIndex(square)] = piece;
+  return out;
+};
+const show = (tracker: PositionTracker, squares: Squares, times: number) => {
+  for (let i = 0; i < times; i++) tracker.push(seen(squares));
+};
+const E4 = put(START_SQUARES, { e2: ".", e4: "P" });
+
+describe("readBoard", () => {
+  it("keeps one king a side when the model prefers a queen on the king's square", () => {
+    const probabilities = seen(START_SQUARES).map((p) => [...p]);
+    const e1 = probabilities[squareIndex("e1")] as number[];
+    e1[LABELS.indexOf("Q")] = 0.55;
+    e1[LABELS.indexOf("K")] = 0.42;
+    expect(readBoard(probabilities).squares).toEqual(START_SQUARES);
+  });
+
+  it("never reads a pawn on a back rank, which no game allows", () => {
+    const probabilities = seen(START_SQUARES).map((p) => [...p]);
+    const c1 = probabilities[squareIndex("c1")] as number[];
+    c1[LABELS.indexOf("P")] = 0.6;
+    c1[LABELS.indexOf("B")] = 0.38;
+    expect(readBoard(probabilities).squares[squareIndex("c1")]).toBe("B");
+  });
+});
+
+describe("rotate", () => {
+  it("turns clockwise, a1 going to a8", () => {
+    const board = put(Array(64).fill("."), { a1: "R" });
+    expect(rotate(board, 1)[squareIndex("a8")]).toBe("R");
+    expect(rotate(board, 2)[squareIndex("h8")]).toBe("R");
+    expect(rotate(board, 4)).toEqual(board);
+  });
+});
+
+describe("PositionTracker", () => {
+  it("follows a game and whose turn it is", () => {
+    const tracker = new PositionTracker();
+    show(tracker, START_SQUARES, 4);
+    expect(tracker.current?.fen).toBe(START_FEN);
+    show(tracker, E4, 8);
+    expect(tracker.current?.fen.split(" ")[1]).toBe("b");
+  });
+
+  it("ignores a hand passing over the board", () => {
+    const tracker = new PositionTracker();
+    show(tracker, START_SQUARES, 4);
+    show(tracker, put(START_SQUARES, { d1: ".", e1: "K", f1: ".", g1: "." }), 4);
+    show(tracker, START_SQUARES, 4);
+    expect(tracker.current?.fen).toBe(START_FEN);
+  });
+
+  it("accepts a new position set up on the board, once it lasts", () => {
+    const tracker = new PositionTracker();
+    show(tracker, START_SQUARES, 4);
+    const endgame = squaresOf("4k3/8/8/8/8/8/4P3/4K3");
+    show(tracker, endgame, 15);
+    expect(tracker.current?.fen).toContain("4k3/8/8/8/8/8/4P3/4K3 w");
+  });
+
+  it("does not undo the user's correction while the model repeats its mistake", () => {
+    const tracker = new PositionTracker();
+    const misread = put(START_SQUARES, { c1: "Q" });
+    show(tracker, misread, 4);
+    tracker.correct(START_SQUARES, "w");
+    show(tracker, misread, 20);
+    expect(tracker.current?.fen).toBe(START_FEN);
+    // and the corrected square still follows the game once its piece has moved
+    show(tracker, put(misread, { d2: ".", d4: "P" }), 8);
+    show(tracker, put(misread, { d2: ".", d4: "P", d7: ".", d5: "p" }), 8);
+    show(tracker, put(START_SQUARES, { d2: ".", d4: "P", d7: ".", d5: "p", c1: ".", f4: "B" }), 8);
+    expect(tracker.current?.fen.split(" ")[0]).toBe("rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR");
+  });
+
+  it("keeps an impossible photo for the user to correct, and says why", () => {
+    const tracker = new PositionTracker();
+    tracker.readOnce([seen(squaresOf("k7/8/8/PPPPPPPP/P7/8/8/K7"))]);
+    expect(tracker.problem).toBe("too-many");
+    expect(tracker.current?.fen).toContain("PPPPPPPP/P7");
+  });
+
+  it("does not turn the next board because the last one was", () => {
+    const tracker = new PositionTracker();
+    tracker.rotation = 2;
+    tracker.reset();
+    tracker.readOnce([seen(START_SQUARES)]);
+    expect(tracker.current?.fen).toBe(START_FEN);
+  });
+});
