@@ -36,6 +36,8 @@ export const useSolver = (video: RefObject<HTMLVideoElement | null>) => {
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
+  /** How much of the photo is read, from 0 to 1. */
+  const [progress, setProgress] = useState(0);
   const [tracked, setTracked] = useState<Tracked | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [tracker] = useState(() => new PositionTracker());
@@ -55,6 +57,7 @@ export const useSolver = (video: RefObject<HTMLVideoElement | null>) => {
     setSeen(null);
     setError(null);
     setPhoto(null);
+    setProgress(0);
     setLoading(next !== "home");
     setMode(next);
     return ++session.current;
@@ -94,11 +97,16 @@ export const useSolver = (video: RefObject<HTMLVideoElement | null>) => {
       const image = await photoFromFile(file);
       if (left()) return;
       setPhoto(image);
-      const found = await (await getReader()).readPhoto(image);
+      const size = { width: image.videoWidth, height: image.videoHeight };
+      const found = await (await getReader()).readPhoto(image, (corners, share) => {
+        if (left()) return;
+        setSeen({ corners, ...size });
+        setProgress(share);
+      });
       if (left()) return;
       if (found === null) throw new Error("Aucun échiquier trouvé. Cadre tout le plateau, avec un peu de marge autour.");
       tracker.readOnce(found.reads);
-      setSeen({ corners: rotateCorners(found.corners, tracker.rotation), width: image.videoWidth, height: image.videoHeight });
+      setSeen({ corners: rotateCorners(found.corners, tracker.rotation), ...size });
       show();
     } catch (cause) {
       if (!left()) setError(message(cause));
@@ -108,7 +116,7 @@ export const useSolver = (video: RefObject<HTMLVideoElement | null>) => {
   };
 
   return {
-    mode, loading, error, photo, seen, tracked, problem, analysis, openPhoto,
+    mode, loading, progress, error, photo, seen, tracked, problem, analysis, openPhoto,
     startLive: () => restart("live"),
     goHome: () => restart("home"),
     /** Keeps the image on screen, to study it without holding the phone over the board. */

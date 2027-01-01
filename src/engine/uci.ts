@@ -38,6 +38,8 @@ export const lineSets = (): ((line: Line) => Line[] | null) => {
   let set: Line[] = [];
   let size = 1;
   return (line) => {
+    // When time runs out the engine may send the next best again, but not the best, which is still a bound
+    if (line.rank !== 1 && line.rank !== set.length + 1) return null;
     set = line.rank === 1 ? [line] : [...set, line];
     if (set.length < size) return null;
     size = set.length;

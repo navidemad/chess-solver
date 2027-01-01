@@ -1,7 +1,7 @@
-import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import type { Photo } from "../vision/frame";
 import { projection } from "../vision/geometry";
-import { Doubts, Marks, type MarksProps } from "./Marks";
+import { Doubts, Marks, type MarksProps, points } from "./Marks";
 import { closeUp, type Size } from "./crop";
 import type { Seen } from "./useSolver";
 
@@ -30,12 +30,14 @@ interface Props extends MarksProps {
   photo: Photo | null;
   seen: Seen | null;
   unsure: readonly boolean[];
+  /** Whether the photo is being read. */
+  reading: boolean;
   /** Shown instead of the image, which keeps being filmed behind. */
   children: ReactNode;
 }
 
 /** The image filmed or the photo, as large as the screen allows, with the marks lying on the board. */
-export const Stage = ({ video, photo, seen, unsure, children, ...marks }: Props) => {
+export const Stage = ({ video, photo, seen, unsure, reading, children, ...marks }: Props) => {
   const box = useRef<HTMLDivElement>(null);
   const screen = useSize(box);
   const [filmed, setFilmed] = useState<Size | null>(null);
@@ -50,16 +52,22 @@ export const Stage = ({ video, photo, seen, unsure, children, ...marks }: Props)
   const shown = screen === null || image === null ? null : closeUp(image, screen, photo === null ? null : (seen?.corners ?? null));
   const scale = shown === null || screen === null ? 1 : screen.width / shown.width;
   return (
-    <div ref={box} className="stage">
+    <div ref={box} className={`stage ${reading ? "stage-reading" : ""}`}>
       <div
-        className={`frame ${photo === null ? "" : "frame-still"}`}
-        style={shown === null || image === null ? { visibility: "hidden" } : { width: image.width, height: image.height, transform: `scale(${scale}) translate(${-shown.x}px, ${-shown.y}px)` }}
+        className={`frame ${photo === null || seen === null ? "" : "frame-still"}`}
+        style={
+          shown === null || image === null
+            ? { visibility: "hidden" }
+            : // A pixel of the screen, in those of the image, for the lines to be as thick whatever its size
+              ({ "--px": `${1 / scale}px`, width: image.width, height: image.height, transform: `scale(${scale}) translate(${-shown.x}px, ${-shown.y}px)` } as CSSProperties)
+        }
         hidden={children !== null}
       >
         <video ref={video} playsInline muted hidden={photo !== null} onLoadedMetadata={measure} onResize={measure} />
         {photo !== null && <PhotoView photo={photo} />}
         {project !== null && seen !== null && image !== null && (
           <svg className="overlay" viewBox={`0 0 ${seen.width} ${seen.height}`} aria-hidden="true">
+            {reading && <polygon className="found" points={points(seen.corners)} />}
             <Doubts project={project} unsure={unsure} />
             <Marks project={project} {...marks} />
           </svg>

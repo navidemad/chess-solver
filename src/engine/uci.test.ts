@@ -48,6 +48,16 @@ describe("lineSets", () => {
     expect(firsts(add(line(3, "g1f3")))).toEqual(["d2d4", "e2e4", "g1f3"]);
   });
 
+  it("does not list the other moves twice when the engine sends them again without the best one", () => {
+    const add = lineSets();
+    for (const [rank, move] of [[1, "e2e4"], [2, "d2d4"], [3, "g1f3"]] as const) add(line(rank, move));
+    expect(firsts(add(line(2, "d2d4")))).toBeNull();
+    expect(firsts(add(line(3, "g1f3")))).toBeNull();
+    // The next whole set is still three moves long
+    for (const [rank, move] of [[1, "e2e4"], [2, "d2d4"]] as const) expect(firsts(add(line(rank, move)))).toBeNull();
+    expect(firsts(add(line(3, "g1f3")))).toEqual(["e2e4", "d2d4", "g1f3"]);
+  });
+
   it("does not wait for a third line when only one move is legal", () => {
     const add = lineSets();
     add(line(1, "a1a2"));
