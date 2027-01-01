@@ -39,8 +39,12 @@ export class Frame {
     return this.#pixels;
   }
 
-  /** The image redrawn through a perspective, as a square of side STRAIGHT_SIZE. Good until the next call. */
-  redraw(perspective: Projection): { image: Photo; back: Projection } {
+  /**
+   * The image redrawn through a perspective, as a square of side STRAIGHT_SIZE. Good until the next call. What is outside
+   * the image stays black, or with `stretch` takes the colour of the nearest edge: next to a board framed too tightly,
+   * black is taken for a part of the pieces.
+   */
+  redraw(perspective: Projection, stretch: boolean): { image: Photo; back: Projection } {
     straight ??= screen();
     const size = STRAIGHT_SIZE;
     straight.canvas.width = straight.canvas.height = straight.canvas.videoWidth = straight.canvas.videoHeight = size;
@@ -55,9 +59,12 @@ export class Frame {
       for (let u = 0; u < size; u++, o += 4) {
         pixels[o + 3] = 255;
         const w = g * u + h * v + i;
-        const x = (a * u + b * v + c) / w;
-        const y = (d * u + e * v + f) / w;
-        // What is outside the image stays black
+        let x = (a * u + b * v + c) / w;
+        let y = (d * u + e * v + f) / w;
+        if (stretch && w > 0) {
+          x = Math.min(Math.max(x, 0), width - 1.01);
+          y = Math.min(Math.max(y, 0), height - 1.01);
+        }
         if (!(x >= 0 && y >= 0 && x < width - 1 && y < height - 1)) continue;
         const left = x | 0;
         const top = y | 0;

@@ -44,6 +44,7 @@ export const cropAround = (corners: Corners<Point>, { pad, dx, dy }: Omit<Framin
 
 /** Under this tallness, the far pieces are too near the horizon: making up for the perspective would smear them. */
 const LOW = 0.45;
+export const isLow = (corners: Corners<Point>): boolean => tallness(corners) <= LOW;
 
 /**
  * The perspective that redraws the board seen from the side as a player would see it, in a square image of side `size`.
@@ -54,7 +55,7 @@ export const straighten = (corners: Corners<Point>, { pad, dx }: Framing, size: 
   const height = (c: Corners<Point>) => c[0][1] + c[1][1] - c[2][1] - c[3][1];
   const turned = [0, 1, 2, 3].map((q) => rotateCorners(corners, q)).reduce((a, b) => (height(b) < height(a) ? b : a));
   const shift = dx * size;
-  if (tallness(corners) > LOW) {
+  if (!isLow(corners)) {
     const [left, right, top, bottom] = [pad * size + shift, (1 - pad) * size + shift, 0.3 * size, 0.92 * size];
     const inset = 0.18 * (right - left);
     return mapping(turned, [[left + inset, top], [right - inset, top], [right, bottom], [left, bottom]]);

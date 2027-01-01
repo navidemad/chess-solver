@@ -1,6 +1,6 @@
 import { type Corners, type Detection, loadModel, type Model, type Point, type Roi } from "@chesscam/recorder";
 import { checkerScore, Frame, type Photo, type Source, STRAIGHT_SIZE } from "./frame";
-import { cropAround, type Framing, FRAMINGS, straighten } from "./framing";
+import { cropAround, type Framing, FRAMINGS, isLow, straighten } from "./framing";
 import { averageCorners, rotateCorners, turnsBetween } from "./geometry";
 import { type Probabilities, rotate } from "./reading";
 
@@ -129,7 +129,7 @@ export class BoardReader {
     let detection: Detection;
     let corners: Corners<Point> | undefined;
     if (framing.straight) {
-      const { image, back } = frame.redraw(straighten(board, framing, STRAIGHT_SIZE));
+      const { image, back } = frame.redraw(straighten(board, framing, STRAIGHT_SIZE), !isLow(board));
       detection = await this.#detect(image, null);
       corners = detection.board?.corners.map(([x, y]) => back(x, y)) as Corners<Point> | undefined;
     } else {
