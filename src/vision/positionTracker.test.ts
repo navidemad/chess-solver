@@ -1,6 +1,7 @@
 import { START_FEN } from "@chesscam/recorder";
 import { describe, expect, it } from "vitest";
 import { type Squares, squareIndex, squaresOf, START_SQUARES } from "../chess/board";
+import { FRAMINGS } from "./framing";
 import { PositionTracker } from "./positionTracker";
 import { type Probabilities, readBoard, rotate } from "./reading";
 
@@ -61,17 +62,40 @@ describe("rotate", () => {
 describe("PositionTracker", () => {
   it("follows a game and whose turn it is", () => {
     const tracker = new PositionTracker();
-    show(tracker, START_SQUARES, 4);
+    show(tracker, START_SQUARES, FRAMINGS.length);
     expect(tracker.current?.fen).toBe(START_FEN);
     show(tracker, E4, 8);
     expect(tracker.current?.fen.split(" ")[1]).toBe("b");
   });
 
+  it("gives no advice on the first framings alone, as they can agree on a mistake", () => {
+    const tracker = new PositionTracker();
+    for (let i = 0; i < 4; i++) tracker.push(seen(put(START_SQUARES, { c1: "N" }), 0.6));
+    expect(tracker.current).toBeNull();
+    show(tracker, START_SQUARES, FRAMINGS.length - 4);
+    expect(tracker.current?.fen).toBe(START_FEN);
+  });
+
+  it("does not swap a piece it hesitates on for another, which would change the advice with nothing moved", () => {
+    const tracker = new PositionTracker();
+    const hesitating = (bishop: number, pawn: number) =>
+      seen(put(START_SQUARES, { c8: ".", f7: "." })).map((p, i) =>
+        i === squareIndex("f5") ? [...LABELS].map((l) => (l === "b" ? bishop : l === "p" ? pawn : 0.01)) : p
+      );
+    for (let i = 0; i < 12; i++) tracker.push(hesitating(0.5, 0.4));
+    const first = tracker.current?.fen;
+    expect(first).toContain("/5b2/");
+    for (let i = 0; i < 30; i++) tracker.push(hesitating(0.38, 0.52));
+    expect(tracker.current?.fen).toBe(first);
+    // The doubt still shows
+    expect(tracker.current?.confidence[squareIndex("f5")]).toBeLessThan(0.5);
+  });
+
   it("ignores a hand passing over the board", () => {
     const tracker = new PositionTracker();
-    show(tracker, START_SQUARES, 4);
+    show(tracker, START_SQUARES, FRAMINGS.length);
     show(tracker, put(START_SQUARES, { d1: ".", e1: "K", f1: ".", g1: "." }), 4);
-    show(tracker, START_SQUARES, 4);
+    show(tracker, START_SQUARES, FRAMINGS.length);
     expect(tracker.current?.fen).toBe(START_FEN);
   });
 
@@ -86,7 +110,7 @@ describe("PositionTracker", () => {
   it("does not undo the user's correction while the model repeats its mistake", () => {
     const tracker = new PositionTracker();
     const misread = put(START_SQUARES, { c1: "Q" });
-    show(tracker, misread, 4);
+    show(tracker, misread, FRAMINGS.length);
     tracker.correct(START_SQUARES, "w");
     show(tracker, misread, 20);
     expect(tracker.current?.fen).toBe(START_FEN);

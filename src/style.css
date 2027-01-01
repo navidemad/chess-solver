@@ -69,6 +69,8 @@ button.primary:active { background: var(--fuchsia-700); }
 .arrow { stroke: var(--white); stroke-width: 1.5; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .arrow-best { fill: var(--fuchsia-500); fill-opacity: .92; stroke-width: 2; }
 .arrow-other { fill: var(--cyan-500); fill-opacity: .8; }
+.arrow-number circle { fill: var(--white); stroke: var(--navy-700); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.arrow-number text { fill: var(--navy-700); font-family: var(--font-title); font-weight: 800; text-anchor: middle; dominant-baseline: central; }
 .arrow-threat { fill: var(--yellow-500); fill-opacity: .9; stroke: var(--navy-700); }
 .status {
   position: absolute; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px);
@@ -87,9 +89,14 @@ button.primary:active { background: var(--fuchsia-700); }
 .score-value { font: 800 22px/1.2 var(--font-title); }
 .bar { height: 10px; background: var(--navy-700); border: 1px solid var(--navy-700); border-radius: var(--radius); overflow: hidden; flex: none; }
 .bar > div { height: 100%; background: var(--white); transition: width .3s; }
-.lines { list-style: none; padding: 0; min-height: 84px; }
-.lines li { display: flex; gap: 12px; line-height: 28px; }
-.line-score { flex: none; width: 76px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.lines { list-style: none; padding: 0; margin-bottom: 4px; }
+.line { display: flex; justify-content: flex-start; gap: 12px; width: 100%; min-height: 40px; padding: 0 8px; border-color: transparent; font-weight: 400; text-align: left; }
+.line[aria-pressed="true"] { background: var(--navy-50); border-color: var(--navy-200); }
+.line-next { display: flex; flex-wrap: wrap; gap: 4px 12px; padding: 6px 0; font-weight: 600; }
+.line-next b { display: inline-block; min-width: 22px; border-radius: 11px; text-align: center; font-size: 14px; line-height: 22px; }
+.line-next .ours { background: var(--fuchsia-500); color: var(--white); }
+.line-next .theirs { background: var(--yellow-500); color: var(--navy-700); }
+.line-score { flex: none; width: 60px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .line-moves { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .option { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
 .option input { width: 20px; height: 20px; accent-color: var(--navy-700); }

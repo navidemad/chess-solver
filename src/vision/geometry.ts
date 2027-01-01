@@ -114,6 +114,13 @@ export const arrowOutline = (project: Projection, uci: string, width: number): P
   return [at(0.25, half), at(neck, half), at(neck, 2.6 * half), at(length, 0), at(neck, -2.6 * half), at(neck, -half), at(0.25, -half)];
 };
 
+/** Where the number of an arrow goes, and how wide a square is there: on the piece to move, so as not to hide a short arrow. */
+export const arrowStart = (project: Projection, uci: string): { point: Point; square: number } => {
+  const [x, y] = centre(uci.slice(0, 2));
+  const [left, right] = [project(x - 0.5, y), project(x + 0.5, y)];
+  return { point: project(x, y), square: Math.hypot(right[0] - left[0], right[1] - left[1]) };
+};
+
 export const squareOutline = (project: Projection, square: string): Point[] => {
   const [x, y] = centre(square);
   return [project(x - 0.5, y - 0.5), project(x + 0.5, y - 0.5), project(x + 0.5, y + 0.5), project(x - 0.5, y + 0.5)];

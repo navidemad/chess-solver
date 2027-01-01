@@ -1,6 +1,6 @@
 import { Position } from "@chesscam/recorder";
 import { type Problem, squareIndex, squaresOf, type Turn, turnOf } from "../chess/board";
-import { describeMove, toFrench } from "../chess/notation";
+import { describeMove, type NextMove, toFrench } from "../chess/notation";
 import type { Analysis } from "../engine/engine";
 import { formatScore, whiteShare } from "../engine/uci";
 
@@ -34,6 +34,10 @@ const gameOver = (fen: string): string | null => {
 interface Props {
   fen: string;
   analysis: Analysis | null;
+  /** The line whose moves are on the board, by its first move. */
+  followed: string | null;
+  next: NextMove[] | null;
+  onFollow: (move: string | null) => void;
   showThreat: boolean;
   onThreat: (show: boolean) => void;
   showPieces: boolean;
@@ -41,7 +45,7 @@ interface Props {
   onTurn: (turn: Turn) => void;
 }
 
-export const Panel = ({ fen, analysis, showThreat, onThreat, showPieces, onPieces, onTurn }: Props) => {
+export const Panel = ({ fen, analysis, followed, next, onFollow, showThreat, onThreat, showPieces, onPieces, onTurn }: Props) => {
   const over = gameOver(fen);
   const best = analysis?.lines[0];
   const move = best?.moves[0];
@@ -74,17 +78,34 @@ export const Panel = ({ fen, analysis, showThreat, onThreat, showPieces, onPiece
       <TurnSwitch turn={turnOf(fen)} onChange={onTurn} />
 
       {over === null && analysis !== null && (
-        <ol className="lines">
-          {analysis.lines.map((line) => (
-            <li key={line.rank}>
-              <span className="line-score">{formatScore(line.score)}</span>
-              <span className="line-moves">{toFrench(fen, line.moves.slice(0, 8)).join(" ")}</span>
-            </li>
-          ))}
-        </ol>
+        <div>
+          <ol className="lines">
+            {analysis.lines.map((line) => {
+              const first = line.moves[0] ?? null;
+              const shown = next !== null && first === followed;
+              return (
+                <li key={line.rank}>
+                  <button type="button" className="line" aria-pressed={shown} onClick={() => onFollow(shown ? null : first)}>
+                    <span className="line-score">{formatScore(line.score)}</span>
+                    {shown ? (
+                      <span className="line-next">
+                        {next.map(({ number, french, ours }) => (
+                          <span key={number}><b className={ours ? "ours" : "theirs"}>{number}</b> {french}</span>
+                        ))}
+                      </span>
+                    ) : (
+                      <span className="line-moves">{toFrench(fen, line.moves.slice(0, 8)).join(" ")}</span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <p className="secondary">{next === null ? "Touche une ligne pour voir la suite sur l'échiquier." : "Rose : à jouer. Jaune : réponse attendue."}</p>
+        </div>
       )}
 
-      {over === null && threat !== undefined && (
+      {over === null && next === null && threat !== undefined && (
         <label className="option">
           <input type="checkbox" checked={showThreat} onChange={(event) => onThreat(event.target.checked)} />
           <span>

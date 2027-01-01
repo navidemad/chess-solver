@@ -3,7 +3,7 @@
 **[Ouvrir l'app](https://navidemad.github.io/chess-solver/)** (à ouvrir sur un téléphone, puis « Sur l'écran d'accueil »)
 
 Filme un vrai échiquier avec ton téléphone : le meilleur coup s'affiche dessus, avec l'évaluation, les trois meilleures
-lignes et la menace adverse. Tout tourne dans le navigateur, aucune image ne quitte le téléphone.
+lignes et la menace adverse. Touche une ligne pour voir ses quatre prochains coups, numérotés sur l'échiquier. Tout tourne dans le navigateur, aucune image ne quitte le téléphone.
 
 Pour l'analyse et l'entraînement : se faire aider pendant une partie officielle ou en ligne est de la triche.
 
