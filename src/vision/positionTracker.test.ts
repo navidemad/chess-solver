@@ -97,4 +97,21 @@ describe("PositionTracker", () => {
     tracker.readOnce([seen(START_SQUARES)]);
     expect(tracker.current?.fen).toBe(START_FEN);
   });
+
+  it("settles a square the model reads differently with each framing", () => {
+    const tracker = new PositionTracker();
+    const pawn = put(START_SQUARES, { c8: "." , f5: "p" });
+    const bishop = put(START_SQUARES, { c8: ".", f5: "b" });
+    // Wrong one time in three, and never twice in a row at the same place
+    const reads = Array.from({ length: 24 }, (_, i) => seen(i % 3 === 0 ? pawn : bishop, i % 3 === 0 ? 0.9 : 0.75));
+    for (const read of reads) tracker.push(read);
+    expect(tracker.current?.fen).toContain("/5b2/");
+  });
+
+  it("sees a move within six reads even after a long wait, or the arrow would lag behind the game", () => {
+    const tracker = new PositionTracker();
+    show(tracker, START_SQUARES, 40);
+    show(tracker, E4, 6);
+    expect(tracker.current?.fen.split(" ")[1]).toBe("b");
+  });
 });

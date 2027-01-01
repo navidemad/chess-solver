@@ -1,9 +1,9 @@
 import { type Corners, type Detection, loadModel, type Model, type Point, type Roi } from "@chesscam/recorder";
-import { averageCorners, cropAround } from "./geometry";
+import { averageCorners, cropAround, FRAMINGS, type Framing } from "./geometry";
 import type { Probabilities } from "./reading";
 
-const MODEL_URL = "/models/chesscam-mobilenetv4-320-v6-cal-int8.tflite";
-/** How long the last crop is kept without seeing the board in it. */
+const MODEL_URL = "models/chesscam-mobilenetv4-320-v6-cal-int8.tflite";
+/** How long the last place of the board is kept without seeing the board in it. */
 const LOST_MS = 2500;
 
 export type Source = HTMLVideoElement | Photo;
@@ -25,54 +25,56 @@ const fits = ({ board }: Detection, maxSigma: number): Corners<Point> | null =>
 /** Finds the board in an image, then reads it from a closer crop: a small board is misread in the whole image. */
 export class BoardReader {
   #model: Model;
-  #crop: Roi | null = null;
+  #corners: Corners<Point> | null = null;
   #seen = 0;
+  #reads = 0;
 
   constructor(model: Model) {
     this.#model = model;
   }
 
   forget(): void {
-    this.#crop = null;
+    this.#corners = null;
   }
 
+  /** Reads one image of a video. Each call frames the board differently, for the reads to be worth averaging. */
   async read(source: Source): Promise<BoardRead | null> {
-    if (this.#crop === null) {
-      const corners = await this.#find(source);
-      if (corners === null) return null;
-      this.#crop = cropAround(corners);
+    if (this.#corners === null) {
+      this.#corners = await this.#find(source);
+      if (this.#corners === null) return null;
       this.#seen = performance.now();
     }
-    const detection = await this.#detect(source, this.#crop);
-    const corners = fits(detection, 0.6);
-    if (corners === null) {
-      if (performance.now() - this.#seen > LOST_MS) this.#crop = null;
-      return null;
-    }
-    this.#seen = performance.now();
-    this.#crop = cropAround(corners);
-    return { corners, probabilities: detection.update };
+    const read = await this.#readAt(source, this.#corners, FRAMINGS[this.#reads++ % FRAMINGS.length] as Framing);
+    if (read !== null) {
+      this.#seen = performance.now();
+      this.#corners = read.corners;
+    } else if (performance.now() - this.#seen > LOST_MS) this.#corners = null;
+    return read;
   }
 
-  /** Reads a still image several times, framed differently, as there is no next image to make up for a mistake. */
+  /** Reads a still image in every framing, as there is no next image to make up for a mistake. */
   async readPhoto(photo: Photo): Promise<{ corners: Corners<Point>; reads: Probabilities[] } | null> {
-    this.forget();
-    const first = await this.read(photo);
-    this.forget();
+    const rough = await this.#find(photo);
+    if (rough === null) return null;
+    // The whole image places the board too roughly to frame it well
+    const first = await this.#readAt(photo, rough, FRAMINGS[0] as Framing);
     if (first === null) return null;
-    const reads = [first.probabilities];
-    const corners = [first.corners];
-    for (const pad of [0.08, 0.15, 0.22]) {
-      const detection = await this.#detect(photo, cropAround(first.corners, pad));
-      const found = fits(detection, 0.6);
-      if (found === null) continue;
-      reads.push(detection.update);
-      corners.push(found);
+    const reads: BoardRead[] = [];
+    for (const framing of FRAMINGS) {
+      const read = await this.#readAt(photo, first.corners, framing);
+      if (read !== null) reads.push(read);
     }
-    return { corners: averageCorners(corners), reads };
+    const kept = reads.length > 0 ? reads : [first];
+    return { corners: averageCorners(kept.map((r) => r.corners)), reads: kept.map((r) => r.probabilities) };
   }
 
-  // From the whole image only a rough fit is asked for, as the crop is read again
+  async #readAt(source: Source, board: Corners<Point>, framing: Framing): Promise<BoardRead | null> {
+    const detection = await this.#detect(source, cropAround(board, framing));
+    const corners = fits(detection, 0.6);
+    return corners === null ? null : { corners, probabilities: detection.update };
+  }
+
+  // From the whole image only a rough fit is asked for, as a crop is read next
   async #find(source: Source): Promise<Corners<Point> | null> {
     return fits(await this.#detect(source, null), 1.5);
   }

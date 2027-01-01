@@ -39,14 +39,17 @@ const vendorFiles = (): Plugin => ({
   }
 });
 
-// Lets the model run on several threads (SharedArrayBuffer). Without these headers it still works, more slowly.
+// Lets the model run on several threads (SharedArrayBuffer). Without these headers it still works, more slowly. Online,
+// where the host cannot send them, public/sw.js adds them.
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
 
 export default defineConfig({
+  // Relative addresses, so that the site works from any folder of any host
+  base: "./",
   plugins: [react(), vendorFiles()],
   define: {
-    LITERT_PATH: JSON.stringify(`/${VENDOR[0].path}/`),
-    STOCKFISH_PATH: JSON.stringify(`/${VENDOR[1].path}/`)
+    LITERT_PATH: JSON.stringify(`${VENDOR[0].path}/`),
+    STOCKFISH_PATH: JSON.stringify(`${VENDOR[1].path}/`)
   },
   // Pre-bundling would separate the recorder from the worker file it loads next to itself
   optimizeDeps: { exclude: ["@chesscam/recorder"] },

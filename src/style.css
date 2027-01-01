@@ -1,4 +1,4 @@
-/* Couleurs et polices : tokens de la charte Yespark (design.yespark.fr), ceux dont l'app se sert. */
+/* Toutes les couleurs et polices de l’app passent par ces variables. */
 :root {
   color-scheme: light;
   --fuchsia-500: #D72660;

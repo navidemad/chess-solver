@@ -1,8 +1,12 @@
 import { fenFor, followMoves, type Problem, type Squares, squaresOf, type Turn, turnOf } from "../chess/board";
 import { average, type Probabilities, type Reading, readBoard, rotate } from "./reading";
 
-/** Reads averaged together, so that one blurred image does not decide. */
-const WINDOW = 4;
+/** Reads averaged together: one for each framing of the board (see FRAMINGS). */
+const WINDOW = 12;
+/** The last reads, looked at on their own to notice that a piece has moved… */
+const RECENT = 3;
+/** …when they are this sure of something else than the average on two squares or more, as any move changes two. */
+const SURE_OF_CHANGE = 0.8;
 /** Identical reads in a row before believing a first position, or one that legal moves explain… */
 const SURE = 3;
 /** …and before believing any other: most often a hand is over the board. */
@@ -29,7 +33,7 @@ export class PositionTracker {
   /** Takes one read. Returns whether the position changed. */
   push(probabilities: Probabilities): boolean {
     this.#reads = [...this.#reads, rotate(probabilities, this.rotation)].slice(-WINDOW);
-    const { squares, confidence } = this.#correct(readBoard(average(this.#reads)));
+    const { squares, confidence } = this.#correct(this.#read());
 
     const key = squares.join("");
     this.#count = key === this.#candidate ? this.#count + 1 : 1;
@@ -89,6 +93,16 @@ export class PositionTracker {
     this.#count = 0;
     this.#corrections.clear();
     this.#lastRead = null;
+  }
+
+  #read(): Reading {
+    const long = readBoard(average(this.#reads));
+    const recent = readBoard(average(this.#reads.slice(-RECENT)));
+    const changed = recent.squares.filter((p, i) => p !== long.squares[i] && (recent.confidence[i] ?? 0) > SURE_OF_CHANGE);
+    if (changed.length < 2) return long;
+    // What was read before the move no longer counts
+    this.#reads = this.#reads.slice(-RECENT);
+    return recent;
   }
 
   #correct({ squares, confidence }: Reading): Reading {

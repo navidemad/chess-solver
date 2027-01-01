@@ -1,5 +1,7 @@
 # Chess Solver
 
+**[Ouvrir l'app](https://navidemad.github.io/chess-solver/)** (à ouvrir sur un téléphone, puis « Sur l'écran d'accueil »)
+
 Filme un vrai échiquier avec ton téléphone : le meilleur coup s'affiche dessus, avec l'évaluation, les trois meilleures
 lignes et la menace adverse. Tout tourne dans le navigateur, aucune image ne quitte le téléphone.
 
@@ -8,19 +10,22 @@ Pour l'analyse et l'entraînement : se faire aider pendant une partie officielle
 ## Lancer
 
 ```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run check    # types, tests, build
+mise install     # Node et aube
+aube install
+aube run dev     # http://localhost:5173
+aube run check   # types, tests, build
 ```
 
-Sur un téléphone, la caméra exige une adresse en **HTTPS** : il faut déployer `dist/`, un simple site statique.
-`vercel.json` envoie les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieurs cœurs.
+Chaque changement sur `main` est vérifié puis mis en ligne sur GitHub Pages (`.github/workflows/site.yml`). C'est un
+simple site statique, qui marche sur n'importe quel hébergeur en HTTPS (la caméra l'exige). Le service worker ajoute
+les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieurs cœurs.
 
 ## Comment ça marche
 
 | Étape | Code |
 | --- | --- |
 | Trouver le plateau, le recadrer, lire les 64 cases | `src/vision/boardReader.ts` |
+| Filmer, et lire chaque image avec un cadrage différent | `src/vision/film.ts` |
 | Imposer les règles (un roi par camp, pas de pion sur les bords) | `src/vision/reading.ts` |
 | Ignorer les mains et le flou, suivre les coups et le trait, retenir les corrections | `src/vision/positionTracker.ts` |
 | Calculer les coups | `src/engine/engine.ts` |

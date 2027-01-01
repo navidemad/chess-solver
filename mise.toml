@@ -1,0 +1,3 @@
+[tools]
+node = "26"
+"github:aubepkg/aube" = "2"

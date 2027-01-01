@@ -69,12 +69,32 @@ export const squareOutline = (project: Projection, square: string): Point[] => {
   return [project(x - 0.5, y - 0.5), project(x + 0.5, y - 0.5), project(x + 0.5, y + 0.5), project(x - 0.5, y + 0.5)];
 };
 
-/** The part of the image to read for a board: its box with room around it, and more above for the tall pieces. */
-export const cropAround = (corners: Corners<Point>, pad = 0.15): Roi => {
+/** How a board is cut out of the image: the room left around it, and a shift, all as parts of the board's size. */
+export interface Framing {
+  pad: number;
+  dx: number;
+  dy: number;
+}
+
+/**
+ * The model changes its mind about a hard square with the framing, far more than from one image to the next. Averaging
+ * these twelve reads best on real photos; two neighbours in the list differ as much as they can.
+ */
+export const FRAMINGS: readonly Framing[] = [[0, 0], [0.06, 0], [-0.06, 0], [0, 0.06]].flatMap(([dx = 0, dy = 0]) =>
+  [0.15, 0.08, 0.22].map((pad) => ({ pad, dx, dy }))
+);
+
+/** The part of the image to read for a board, with more room above it for the tall pieces. */
+export const cropAround = (corners: Corners<Point>, { pad, dx, dy }: Framing): Roi => {
   const xs = corners.map(([x]) => x);
   const ys = corners.map(([, y]) => y);
   const [left, top] = [Math.min(...xs), Math.min(...ys)];
   const [width, height] = [Math.max(...xs) - left, Math.max(...ys) - top];
   const above = Math.max(pad * height, 0.25 * width);
-  return { x: left - pad * width, y: top - above, width: width * (1 + 2 * pad), height: height * (1 + pad) + above };
+  return {
+    x: left + (dx - pad) * width,
+    y: top + dy * height - above,
+    width: width * (1 + 2 * pad),
+    height: height * (1 + pad) + above
+  };
 };
