@@ -11,6 +11,12 @@ importers:
       '@chesscam/recorder':
         specifier: 0.6.0
         version: 0.6.0
+      '@fontsource/atkinson-hyperlegible-next':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource/zilla-slab':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@litertjs/core':
         specifier: 2.6.0
         version: 2.6.0
@@ -24,12 +30,6 @@ importers:
         specifier: '19'
         version: 19.0.2
     devDependencies:
-      '@fontsource/ibm-plex-sans':
-        specifier: ^6.0.2
-        version: 6.0.2
-      '@fontsource/montserrat':
-        specifier: ^6.0.2
-        version: 6.0.2
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -57,11 +57,11 @@ packages:
   '@chesscam/recorder@0.6.0':
     resolution: {integrity: sha512-hTYuxlgrUM589QHNAQQdGnbZSZPw47k5VTZu1SVAOzGzFXO3KFHh9BlIOXpMs6H76eJvaDmaV1kDJ+2oe8V24w==}
 
-  '@fontsource/ibm-plex-sans@6.0.2':
-    resolution: {integrity: sha512-7s9OscetDjRxhxnKYTVwxU0tWCOy0vIY+NJITU1eKiPfGSNL/LXChlNDi4woQwtAVj8JH7Rl8B1ZAAWP96csNA==}
+  '@fontsource/atkinson-hyperlegible-next@6.0.1':
+    resolution: {integrity: sha512-d0mRgKE/qoKvXeOx0dDcIh6Le/oOizkNDFQWuqcz3UvhQyTJLJ78YaB6ZmgnvUKAkCGA7iF/2faf0gJrJFowNg==}
 
-  '@fontsource/montserrat@6.0.2':
-    resolution: {integrity: sha512-rBiZLWwmnKvWrG9VpoNoYMHK3Rx/1iM0K4EVVIW1+X6iGKQjqDFBNomjL/lea5ElBZ9ppb4vOwyA3lrclYXCKg==}
+  '@fontsource/zilla-slab@6.0.0':
+    resolution: {integrity: sha512-8qntpadsrQvcVxnE0arhHHSIu1gJ2AF48IBXi0PAen6OJwb9m0lhQx/F51bXcY2ylgDnpjzPAII3V6RGlcdI1Q==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -647,9 +647,9 @@ snapshots:
     dependencies:
       '@litertjs/core': 2.6.0
 
-  '@fontsource/ibm-plex-sans@6.0.2': {}
+  '@fontsource/atkinson-hyperlegible-next@6.0.1': {}
 
-  '@fontsource/montserrat@6.0.2': {}
+  '@fontsource/zilla-slab@6.0.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

@@ -14,32 +14,27 @@ export const PROBLEMS: Record<Problem, string> = {
   "too-many": "Il y a trop de pièces d'une même couleur."
 };
 
-export const TurnSwitch = ({ turn, onChange }: { turn: Turn; onChange: (turn: Turn) => void }) => (
-  <fieldset className="switch">
+/** Who is ahead, as the share of the bar that is White's. */
+const Balance = ({ score }: { score: Score | null }) => (
+  <div className="balance" role="img" aria-label={score === null ? "Évaluation en cours" : `Évaluation : ${formatScore(score)}`}>
+    <div style={{ width: `${(score === null ? 0.5 : whiteShare(score)) * 100}%` }} />
+  </div>
+);
+
+/** A chess clock: the lit side is the one to play. The score is written on the side that is ahead. */
+export const Clock = ({ turn, score = null, onTurn }: { turn: Turn; score?: Score | null; onTurn: (turn: Turn) => void }) => (
+  <fieldset className="clock">
     <legend className="hidden">Qui doit jouer ?</legend>
     {(["w", "b"] as const).map((side) => (
       <label key={side}>
-        <input type="radio" name="turn" checked={turn === side} onChange={() => onChange(side)} />
+        <input type="radio" name="turn" checked={turn === side} onChange={() => onTurn(side)} />
         <Piece piece={side === "w" ? "K" : "k"} />
         <span>{side === "w" ? "Aux blancs" : "Aux noirs"}</span>
+        {score !== null && whiteShare(score) >= 0.5 === (side === "w") && <output>{formatScore(score)}</output>}
       </label>
     ))}
   </fieldset>
 );
-
-/** The bar players read at a glance. The side at the bottom of the board is at the bottom of the bar. */
-export const EvaluationBar = ({ score, whiteBelow }: { score: Score | null; whiteBelow: boolean }) => {
-  const share = score === null ? 0.5 : whiteShare(score);
-  const text = score === null ? "" : score.type === "mate" ? `M${Math.abs(score.value)}` : (Math.abs(score.value) / 100).toFixed(1).replace(".", ",");
-  // Written on the side that is ahead, where there is room
-  const atBottom = share >= 0.5 === whiteBelow;
-  return (
-    <div className="evaluation" role="img" aria-label={score === null ? "Évaluation en cours" : `Évaluation : ${formatScore(score)}`} style={{ flexDirection: whiteBelow ? "column-reverse" : "column" }}>
-      <div className="evaluation-white" style={{ flexBasis: `${share * 100}%` }} />
-      <span className={share >= 0.5 ? "on-white" : "on-black"} style={atBottom ? { bottom: 4 } : { top: "max(4px, env(safe-area-inset-top))" }}>{text}</span>
-    </div>
-  );
-};
 
 export const endOf = (fen: string): string | null => {
   const position = Position.fromFen(fen);
@@ -48,67 +43,64 @@ export const endOf = (fen: string): string | null => {
   return position.isInsufficientMaterial() ? "Nulle : matériel insuffisant" : null;
 };
 
+const sentence = (reasons: readonly string[]): string =>
+  reasons.map((reason, i) => (i === 0 ? reason : reason.charAt(0).toLowerCase() + reason.slice(1))).join(", ");
+
 interface Props {
   fen: string;
   advice: Advice[];
-  /** The line whose moves are on the board, by its first move. */
-  followed: string | null;
-  next: NextMove[] | null;
+  /** The move looked at: the best one, or another that the user has chosen. */
+  chosen: Advice | undefined;
+  next: NextMove[];
+  /** Whether the moves to come are on the board. */
+  followed: boolean;
   onFollow: (move: string | null) => void;
-  threat: string | null;
-  showThreat: boolean;
-  onThreat: (show: boolean) => void;
   onTurn: (turn: Turn) => void;
 }
 
-export const Advised = ({ fen, advice, followed, next, onFollow, threat, showThreat, onThreat, onTurn }: Props) => {
+/** The move to play and what follows, with the other choices under it. */
+export const Advised = ({ fen, advice, chosen, next, followed, onFollow, onTurn }: Props) => {
   const over = endOf(fen);
-  const turn = turnOf(fen);
-  const white = turn === "w";
+  const white = turnOf(fen) === "w";
+  const name = ({ line }: Advice) => <Move french={toFrench(fen, line.moves.slice(0, 1))[0] ?? ""} white={white} pawn />;
+  const score = advice[0]?.line.score ?? null;
   return (
     <>
+      <Balance score={score} />
+      <Clock turn={turnOf(fen)} score={score} onTurn={onTurn} />
       {over !== null ? (
-        <p className="over">{over}</p>
-      ) : advice.length === 0 ? (
-        <p className="thinking" role="status">Recherche des meilleurs coups…</p>
+        <p className="wait over">{over}</p>
+      ) : chosen === undefined ? (
+        <p className="wait" role="status">Recherche des meilleurs coups…</p>
       ) : (
-        <ol className="moves">
-          {advice.map(({ line, quality, reasons }) => {
-            const first = line.moves[0] ?? null;
-            const open = next !== null && first === followed;
-            return (
-              <li key={line.rank}>
-                <button type="button" className="choice" aria-expanded={open} onClick={() => onFollow(open ? null : first)}>
-                  <QualityBadge quality={quality} />
-                  <span className="choice-move"><Move french={toFrench(fen, line.moves.slice(0, 1))[0] ?? ""} white={white} pawn /></span>
-                  <span className="choice-why">
-                    <span className={`quality quality-${quality}`}>{QUALITIES[quality].name}</span>
-                    {reasons.length > 0 && <span className="reasons">{reasons.map((reason, i) => (i === 0 ? reason : reason.charAt(0).toLowerCase() + reason.slice(1))).join(", ")}</span>}
-                  </span>
-                  <span className="choice-score">{formatScore(line.score)}</span>
-                  <Icon name="more" />
-                </button>
-                {open && (
-                  <p className="sequence">
-                    {next.map(({ number, french, ours }) => (
-                      <span key={number}><b className={ours ? "ours" : "theirs"}>{number}</b><Move french={french} white={ours === white} /></span>
-                    ))}
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+        <div className="advice">
+          <button type="button" className="chosen" aria-pressed={followed} onClick={() => onFollow(followed ? null : (chosen.line.moves[0] ?? null))}>
+            <QualityBadge quality={chosen.quality} />
+            <span className="chosen-move">{name(chosen)}</span>
+            <span className="why">
+              <strong className={`quality-${chosen.quality}`}>{QUALITIES[chosen.quality].name}</strong>
+              <span>{sentence(chosen.reasons)}</span>
+            </span>
+            <span className="next">
+              <span className="hidden">Voir la suite sur l'échiquier : </span>
+              {next.map(({ number, french, ours }) => (
+                <span key={number}><b className={ours ? "ours" : "theirs"}>{number}</b><Move french={french} white={ours === white} /></span>
+              ))}
+              <Icon name="path" />
+            </span>
+          </button>
+          <div className="others">
+            {advice.filter((other) => other !== chosen).map((other) => (
+              <button key={other.line.rank} type="button" onClick={() => onFollow(other.line.moves[0] ?? null)}>
+                <QualityBadge quality={other.quality} />
+                <span className="hidden">{QUALITIES[other.quality].name} : </span>
+                {name(other)}
+                <output>{formatScore(other.line.score)}</output>
+              </button>
+            ))}
+          </div>
+        </div>
       )}
-      <div className="controls">
-        <TurnSwitch turn={turn} onChange={onTurn} />
-        <label className="toggle" title="Montrer ce que l'adversaire menace">
-          <input type="checkbox" checked={showThreat} disabled={threat === null || over !== null} onChange={(event) => onThreat(event.target.checked)} />
-          <Icon name="threat" />
-          <span>Menace</span>
-        </label>
-      </div>
     </>
   );
 };
-

@@ -8,7 +8,7 @@ import { Editor } from "./Editor";
 import { Icon } from "./icons";
 import { InstallBanner } from "./InstallBanner";
 import { UNSURE } from "./pieces";
-import { Advised, EvaluationBar, PROBLEMS } from "./Sheet";
+import { Advised, PROBLEMS } from "./Sheet";
 import { Stage } from "./Stage";
 import { whiteBelow } from "./crop";
 import { useSolver } from "./useSolver";
@@ -48,8 +48,9 @@ export const App = () => {
   const [follow, setFollow] = useState<{ fen: string; move: string } | null>(null);
   const followed = follow !== null && follow.fen === fen ? follow.move : null;
   // By its first move, as a line can change rank while the engine thinks
-  const line = followed === null ? undefined : analysis?.lines.find((l) => l.moves[0] === followed);
-  const next = fen === undefined || line === undefined ? null : nextMoves(fen, line.moves);
+  const chosen = advice.find(({ line }) => line.moves[0] === followed) ?? advice[0];
+  const isFollowed = followed !== null && chosen?.line.moves[0] === followed;
+  const next = fen === undefined || chosen === undefined ? [] : nextMoves(fen, chosen.line.moves);
   const threat = analysis?.threat?.moves[0] ?? null;
 
   const unsure = useMemo(() => tracked?.confidence.map((c) => c < UNSURE) ?? [], [tracked]);
@@ -97,6 +98,7 @@ export const App = () => {
     return (
       <main className="home">
         <InstallBanner />
+        <p className="brand"><img src="./icon.svg" alt="" width="32" height="32" />Coup d'œil</p>
         <Example />
         <div className="home-text">
           <h1>Le meilleur coup, sur ton échiquier</h1>
@@ -109,35 +111,35 @@ export const App = () => {
     );
   }
 
-  const marks = { advice, next, threat: showThreat ? threat : null };
+  const marks = { advice, next: isFollowed ? next : null, threat: showThreat ? threat : null };
   const diagram = drawn && tracked !== null;
   return (
     <main className="solver">
       <div className="view">
-        <EvaluationBar score={advice[0]?.line.score ?? null} whiteBelow={below} />
         <Stage video={video} photo={photo} seen={seen} unsure={unsure} {...marks}>
           {diagram ? <Diagram squares={squaresOf(tracked.fen)} unsure={unsure} whiteBelow={below} {...marks} /> : null}
         </Stage>
+        <button type="button" className="leave" aria-label="Retour à l'accueil" onClick={() => history.back()}><Icon name="back" /></button>
         {status !== null && <p className="status" role="status">{status}</p>}
       </div>
 
       <div className="sheet">
         {problem !== null ? (
-          <p className="problem-found">{PROBLEMS[problem]} Corrige la position pour lancer l'analyse.</p>
+          <p className="wait">{PROBLEMS[problem]} Corrige la position pour lancer l'analyse.</p>
         ) : tracked !== null ? (
           <Advised
-            fen={tracked.fen} advice={advice} followed={followed} next={next} onFollow={(move) => setFollow(move === null ? null : { fen: tracked.fen, move })}
-            threat={threat} showThreat={showThreat} onThreat={setShowThreat} onTurn={solver.setTurn}
+            fen={tracked.fen} advice={advice} chosen={chosen} next={next} followed={isFollowed}
+            onFollow={(move) => setFollow(move === null ? null : { fen: tracked.fen, move })} onTurn={solver.setTurn}
           />
         ) : (
-          <p className="thinking">Les meilleurs coups s'afficheront ici.</p>
+          <p className="wait">Les meilleurs coups s'afficheront ici.</p>
         )}
         <nav className="bar">
-          <button type="button" onClick={() => history.back()}><Icon name="back" />Accueil</button>
-          <button type="button" className="flip" aria-pressed={diagram} disabled={tracked === null} onClick={() => setDrawn(!drawn)}><Icon name="diagram" />Diagramme</button>
+          <button type="button" aria-pressed={showThreat} disabled={threat === null} onClick={() => setShowThreat(!showThreat)}><Icon name="threat" />Menace</button>
+          <button type="button" aria-pressed={diagram} disabled={tracked === null} onClick={() => setDrawn(!drawn)}><Icon name="diagram" />Diagramme</button>
           {mode === "live"
-            ? <button type="button" className="main" onClick={solver.freeze} disabled={tracked === null}><Icon name="freeze" />Figer</button>
-            : <button type="button" className="main" onClick={startLive}><Icon name="camera" />Caméra</button>}
+            ? <button type="button" className="shutter" onClick={solver.freeze} disabled={tracked === null}><Icon name="freeze" />Figer</button>
+            : <button type="button" className="shutter" onClick={startLive}><Icon name="camera" />Filmer</button>}
           <button type="button" className={problem !== null ? "urgent" : ""} onClick={() => {
             enter("editor");
             setEditing(true);
@@ -145,6 +147,7 @@ export const App = () => {
             <Icon name="fix" />Corriger
             {doubts > 0 && <span className="count"><span className="hidden">, cases à vérifier : </span>{doubts}</span>}
           </button>
+          <PhotoButton onPhoto={openPhoto}><Icon name="photo" />Photo</PhotoButton>
         </nav>
       </div>
 
