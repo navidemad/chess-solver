@@ -1,9 +1,10 @@
 import type { Corners, Point } from "@chesscam/recorder";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import type { Problem, Squares, Turn } from "../chess/board";
-import { type BoardReader, loadReader, type Photo } from "../vision/boardReader";
+import { type BoardReader, loadReader } from "../vision/boardReader";
 import { photoFromFile, photoFromVideo } from "../vision/camera";
 import { film } from "../vision/film";
+import type { Photo } from "../vision/frame";
 import { rotateCorners, steady } from "../vision/geometry";
 import { PositionTracker, type Tracked } from "../vision/positionTracker";
 import { useEngine } from "./useEngine";

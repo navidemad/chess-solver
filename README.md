@@ -25,16 +25,23 @@ les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieur
 | Étape | Code |
 | --- | --- |
 | Trouver le plateau, le recadrer, lire les 64 cases | `src/vision/boardReader.ts` |
+| Redresser l'image d'un plateau vu de côté | `src/vision/framing.ts`, `src/vision/frame.ts` |
 | Filmer, et lire chaque image avec un cadrage différent | `src/vision/film.ts` |
-| Imposer les règles (un roi par camp, pas de pion sur les bords) | `src/vision/reading.ts` |
+| Imposer les règles (un roi par camp, pas de pion sur les bords, promotions rares) | `src/vision/reading.ts` |
 | Ignorer les mains et le flou, suivre les coups et le trait, retenir les corrections | `src/vision/positionTracker.ts` |
 | Calculer les coups | `src/engine/engine.ts` |
 | Poser les flèches en perspective sur l'image | `src/vision/geometry.ts`, `src/ui/Overlay.tsx` |
+
+Le gros du calcul est déjà en WebAssembly : le modèle (LiteRT), Stockfish et les règles des échecs. TypeScript ne fait
+que le lien et l'écran. Mesuré sur un Mac pour une image : 25 ms pour le modèle, 7 ms pour tout le reste.
 
 ## Limites
 
 - Le modèle se trompe parfois d'une case, même en étant sûr de lui. « Montrer les pièces lues » sert à vérifier, et
   « Corriger » à rectifier ; en mode caméra, la correction est retenue.
+- Filmé très bas, le plateau a des pièces cachées derrière d'autres : l'app demande alors de monter le téléphone.
+- Avec des pièces au dessin inhabituel, la lecture se trompe souvent. Avec très peu de pièces, elle peut se tromper de
+  sens : « Corriger » permet de tourner le plateau.
 - Une image ne dit pas qui doit jouer : au départ ce sont les blancs, puis le trait suit les coups filmés.
 - Le roque est supposé permis si le roi et la tour sont sur leur case de départ.
 

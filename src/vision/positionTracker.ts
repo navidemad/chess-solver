@@ -1,5 +1,5 @@
 import { fenFor, followMoves, type Problem, type Squares, squaresOf, type Turn, turnOf } from "../chess/board";
-import { average, type Probabilities, type Reading, readBoard, rotate } from "./reading";
+import { average, likeliest, type Probabilities, type Reading, readBoard, rotate } from "./reading";
 
 /** Reads averaged together: one for each framing of the board (see FRAMINGS). */
 const WINDOW = 12;
@@ -96,13 +96,13 @@ export class PositionTracker {
   }
 
   #read(): Reading {
-    const long = readBoard(average(this.#reads));
-    const recent = readBoard(average(this.#reads.slice(-RECENT)));
-    const changed = recent.squares.filter((p, i) => p !== long.squares[i] && (recent.confidence[i] ?? 0) > SURE_OF_CHANGE);
-    if (changed.length < 2) return long;
+    // Square by square, as the rules of chess applied by readBoard could hide the change
+    const long = likeliest(average(this.#reads));
+    const recent = likeliest(average(this.#reads.slice(-RECENT)));
+    const changed = recent.filter(({ piece, confidence }, i) => piece !== long[i]?.piece && confidence > SURE_OF_CHANGE);
     // What was read before the move no longer counts
-    this.#reads = this.#reads.slice(-RECENT);
-    return recent;
+    if (changed.length >= 2) this.#reads = this.#reads.slice(-RECENT);
+    return readBoard(average(this.#reads));
   }
 
   #correct({ squares, confidence }: Reading): Reading {

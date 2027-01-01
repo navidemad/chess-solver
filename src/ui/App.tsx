@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { squaresOf, turnOf } from "../chess/board";
-import type { Photo } from "../vision/boardReader";
+import type { Photo } from "../vision/frame";
+import { tallness } from "../vision/geometry";
 import { Editor } from "./Editor";
 import { Overlay } from "./Overlay";
 import { Panel, PROBLEMS } from "./Panel";
 import { useSolver } from "./useSolver";
 
+/** Under this tallness of the board in the image, pieces hide others, and no reading can guess what is behind. */
+const TOO_LOW = 0.4;
 const EMPTY = Array<string>(64).fill(".");
 
 const PhotoView = ({ photo }: { photo: Photo }) => {
@@ -50,7 +53,11 @@ export const App = () => {
         ? mode === "live" ? "Cadre tout l'échiquier, en biais" : null
         : problem !== null
           ? PROBLEMS[problem]
-          : tracked === null ? "Lecture des pièces, ne bouge pas…" : null);
+          : tracked === null
+            ? "Lecture des pièces, ne bouge pas…"
+            : tallness(seen.corners) < TOO_LOW
+              ? mode === "live" ? "Monte un peu le téléphone : des pièces en cachent d'autres" : "Photo prise très bas : vérifie les pièces lues"
+              : null);
 
   if (mode === "home") {
     return (
