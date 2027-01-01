@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fenFor, findProblem, makeFen, type Squares, squareName, START_SQUARES, type Turn } from "../chess/board";
 import { rotate } from "../vision/reading";
-import { PROBLEMS, TurnSwitch } from "./Sheet";
+import { Clock, PROBLEMS } from "./Sheet";
 import { Icon } from "./icons";
 import { Piece, pieceName, UNSURE } from "./pieces";
 
@@ -42,7 +42,7 @@ export const Editor = ({ squares: initial, confidence, turn: initialTurn, whiteB
         <h2>Corriger la position</h2>
         <p className="secondary">
           Choisis une pièce, puis touche sa case.
-          {doubts > 0 && ` ${doubts} case${doubts > 1 ? "s" : ""} à vérifier, en orange.`}
+          {doubts > 0 && ` ${doubts} case${doubts > 1 ? "s" : ""} à vérifier, en bleu.`}
         </p>
       </header>
 
@@ -70,7 +70,7 @@ export const Editor = ({ squares: initial, confidence, turn: initialTurn, whiteB
         ))}
       </div>
 
-      <TurnSwitch turn={turn} onChange={setTurn} />
+      <Clock turn={turn} onTurn={setTurn} />
 
       <div className="row">
         <button

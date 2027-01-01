@@ -14,14 +14,14 @@
   },
   "dependencies": {
     "@chesscam/recorder": "0.6.0",
+    "@fontsource/atkinson-hyperlegible-next": "^6.0.1",
+    "@fontsource/zilla-slab": "^6.0.0",
     "@litertjs/core": "2.6.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "stockfish": "19"
   },
   "devDependencies": {
-    "@fontsource/ibm-plex-sans": "^6.0.2",
-    "@fontsource/montserrat": "^6.0.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
