@@ -69,7 +69,7 @@ export const useSolver = (video: RefObject<HTMLVideoElement | null>) => {
       getReader,
       signal: stop.signal,
       onReady: () => setLoading(false),
-      isHurried: () => tracker.current === null,
+      isHurried: () => tracker.isUnsettled,
       onRead: (read) => {
         if (read === null) return setSeen(null);
         const corners = rotateCorners(read.corners, tracker.rotation);

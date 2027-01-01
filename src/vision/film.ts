@@ -10,7 +10,7 @@ interface Film {
   onReady: () => void;
   /** Called for each image read, with null when no board is seen in it. */
   onRead: (read: BoardRead | null) => void;
-  /** Whether the position is still to be found: the board is then read as fast as the phone can. */
+  /** Whether the position is still to be settled: the board is then read as fast as the phone can. */
   isHurried: () => boolean;
   signal: AbortSignal;
 }
