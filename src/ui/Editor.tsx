@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { fenFor, findProblem, makeFen, type Squares, squareName, START_SQUARES, type Turn } from "../chess/board";
 import { rotate } from "../vision/reading";
-import { PROBLEMS, TurnSwitch } from "./Panel";
+import { PROBLEMS, TurnSwitch } from "./Sheet";
+import { Icon } from "./icons";
 import { Piece, pieceName, UNSURE } from "./pieces";
 
 const PALETTE = [..."KQRBNP", ..."kqrbnp"];
@@ -9,11 +10,13 @@ interface Props {
   squares: Squares;
   confidence: readonly number[];
   turn: Turn;
+  /** Shows the board from the same side as the image. */
+  whiteBelow: boolean;
   onDone: (squares: Squares, turn: Turn, quarters: number) => void;
   onCancel: () => void;
 }
 
-export const Editor = ({ squares: initial, confidence, turn: initialTurn, onDone, onCancel }: Props) => {
+export const Editor = ({ squares: initial, confidence, turn: initialTurn, whiteBelow, onDone, onCancel }: Props) => {
   const [squares, setSquares] = useState<Squares>(initial);
   const [unsure, setUnsure] = useState<readonly boolean[]>(confidence.map((c) => c < UNSURE));
   const [turn, setTurn] = useState<Turn>(initialTurn);
@@ -44,8 +47,9 @@ export const Editor = ({ squares: initial, confidence, turn: initialTurn, onDone
       </header>
 
       <div className="board">
-        {[7, 6, 5, 4, 3, 2, 1, 0].flatMap((rank) =>
-          [0, 1, 2, 3, 4, 5, 6, 7].map((file) => {
+        {[7, 6, 5, 4, 3, 2, 1, 0].flatMap((row) =>
+          [0, 1, 2, 3, 4, 5, 6, 7].map((column) => {
+            const [rank, file] = whiteBelow ? [row, column] : [7 - row, 7 - column];
             const i = 8 * rank + file;
             const piece = squares[i] ?? ".";
             const classes = ["square", (rank + file) % 2 === 0 ? "square-dark" : "", unsure[i] ? "square-unsure" : ""];
@@ -77,7 +81,7 @@ export const Editor = ({ squares: initial, confidence, turn: initialTurn, onDone
             setQuarters((quarters + 1) % 4);
           }}
         >
-          Pivoter
+          <Icon name="rotate" />Pivoter
         </button>
         <button type="button" onClick={() => fill(START_SQUARES)}>Départ</button>
         <button type="button" onClick={() => fill(squares.map(() => "."))}>Vider</button>
