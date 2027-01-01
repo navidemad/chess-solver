@@ -8,7 +8,8 @@ import { Piece } from "./pieces";
 
 export const points = (outline: readonly Point[]): string => outline.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
 
-const place = (project: Projection, square: string): { x: number; y: number; size: number } => {
+/** The middle of a square in the image, and its width there. */
+export const place = (project: Projection, square: string): { x: number; y: number; size: number } => {
   const i = squareIndex(square);
   const [file, rank] = [i % 8, 7 - Math.floor(i / 8)];
   const [x, y] = project(file + 0.5, rank + 0.5);

@@ -8,9 +8,9 @@ import { Editor } from "./Editor";
 import { Icon } from "./icons";
 import { InstallBanner } from "./InstallBanner";
 import { UNSURE } from "./pieces";
-import { Advised, PROBLEMS } from "./Sheet";
+import { Advised, PROBLEMS, Waiting } from "./Sheet";
 import { Stage } from "./Stage";
-import { whiteBelow } from "./crop";
+import { isCut, whiteBelow } from "./crop";
 import { useSolver } from "./useSolver";
 
 /** Under this tallness of the board in the image, pieces hide others, and no reading can guess what is behind. */
@@ -40,7 +40,7 @@ export const App = () => {
   const [editing, setEditing] = useState(false);
   const [showThreat, setShowThreat] = useState(false);
   const [drawn, setDrawn] = useState(false);
-  const { mode, loading, error, photo, seen, tracked, problem, analysis, goHome } = solver;
+  const { mode, loading, progress, error, photo, seen, tracked, problem, analysis, goHome } = solver;
 
   const fen = problem === null ? tracked?.fen : undefined;
   const advice = useMemo(() => (fen === undefined || analysis === null ? [] : adviseOn(fen, analysis.lines)), [fen, analysis]);
@@ -70,6 +70,10 @@ export const App = () => {
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
   });
+  const openEditor = () => {
+    enter("editor");
+    setEditing(true);
+  };
   const enter = (screen: "board" | "editor") => {
     if (history.state !== screen) history.pushState(screen, "");
   };
@@ -82,17 +86,20 @@ export const App = () => {
     void solver.openPhoto(file);
   };
 
-  const status =
-    error ??
-    (loading
-      ? mode === "photo" ? "Lecture de la photo…" : "Préparation de la caméra… La première fois est plus longue."
-      : mode === "live" && seen === null
-        ? "Cadre tout l'échiquier, plutôt d'en haut"
-        : problem === null && tracked === null
-          ? mode === "live" ? "Lecture des pièces, ne bouge pas…" : null
-          : seen !== null && tallness(seen.corners) < TOO_LOW
-            ? mode === "live" ? "Monte un peu le téléphone : des pièces en cachent d'autres" : "Photo prise très bas : vérifie les pièces lues"
-            : null);
+  const waiting = tracked === null && problem === null;
+  const low = seen !== null && tallness(seen.corners) < TOO_LOW;
+  const cut = seen !== null && isCut(seen, seen.corners);
+  const status = loading
+    ? null
+    : waiting
+      ? mode !== "live" ? null : seen === null ? "Cadre tout l'échiquier, plutôt d'en haut" : "Ne bouge pas…"
+      : error !== null
+        ? error
+        : mode === "live"
+          ? seen === null ? "Cadre tout l'échiquier, plutôt d'en haut" : low ? "Monte un peu : des pièces en cachent d'autres" : cut ? "Recule un peu : le plateau est coupé" : null
+          : null;
+  // On a photo nothing more will be read: the advice is only worth what the user checks
+  const toCheck = mode === "photo" && !loading && doubts > 0;
 
   if (mode === "home") {
     return (
@@ -116,38 +123,61 @@ export const App = () => {
   return (
     <main className="solver">
       <div className="view">
-        <Stage video={video} photo={photo} seen={seen} unsure={unsure} {...marks}>
+        <header className="top">
+          <button type="button" aria-label="Retour à l'accueil" onClick={() => history.back()}><Icon name="back" /></button>
+          {!waiting && (
+            <>
+              <button type="button" aria-pressed={showThreat} disabled={threat === null} onClick={() => setShowThreat(!showThreat)}><Icon name="threat" />Menace</button>
+              <button type="button" aria-pressed={diagram} disabled={tracked === null} onClick={() => setDrawn(!drawn)}><Icon name="diagram" />Diagramme</button>
+            </>
+          )}
+        </header>
+        <Stage video={video} photo={photo} seen={seen} unsure={unsure} reading={mode === "photo" && loading} {...marks}>
           {diagram ? <Diagram squares={squaresOf(tracked.fen)} unsure={unsure} whiteBelow={below} {...marks} /> : null}
         </Stage>
-        <button type="button" className="leave" aria-label="Retour à l'accueil" onClick={() => history.back()}><Icon name="back" /></button>
-        {status !== null && <p className="status" role="status">{status}</p>}
+        {status !== null && <p className="toast" role="status">{status}</p>}
       </div>
 
       <div className="sheet">
-        {problem !== null ? (
-          <p className="wait">{PROBLEMS[problem]} Corrige la position pour lancer l'analyse.</p>
-        ) : tracked !== null ? (
-          <Advised
-            fen={tracked.fen} advice={advice} chosen={chosen} next={next} followed={isFollowed}
-            onFollow={(move) => setFollow(move === null ? null : { fen: tracked.fen, move })} onTurn={solver.setTurn}
-          />
-        ) : (
-          <p className="wait">Les meilleurs coups s'afficheront ici.</p>
-        )}
+        <div className="panel">
+          {problem !== null ? (
+            <div className="wait">
+              <p>{PROBLEMS[problem]} Il faut corriger la position pour lancer l'analyse.</p>
+              <button type="button" className="primary" onClick={openEditor}><Icon name="fix" />Corriger la position</button>
+            </div>
+          ) : tracked !== null ? (
+            <Advised
+              fen={tracked.fen} advice={advice} chosen={chosen} next={next} followed={isFollowed}
+              onFollow={(move) => setFollow(move === null ? null : { fen: tracked.fen, move })} onTurn={solver.setTurn}
+            />
+          ) : error !== null ? (
+            <div className="wait" role="alert">
+              <p>{error}</p>
+              <PhotoButton onPhoto={openPhoto}><Icon name="photo" />Choisir une autre photo</PhotoButton>
+            </div>
+          ) : (
+            <Waiting live={mode === "live"} loading={loading} found={seen !== null} progress={progress} />
+          )}
+        </div>
         <nav className="bar">
-          <button type="button" aria-pressed={showThreat} disabled={threat === null} onClick={() => setShowThreat(!showThreat)}><Icon name="threat" />Menace</button>
-          <button type="button" aria-pressed={diagram} disabled={tracked === null} onClick={() => setDrawn(!drawn)}><Icon name="diagram" />Diagramme</button>
-          {mode === "live"
-            ? <button type="button" className="shutter" onClick={solver.freeze} disabled={tracked === null}><Icon name="freeze" />Figer</button>
-            : <button type="button" className="shutter" onClick={startLive}><Icon name="camera" />Filmer</button>}
-          <button type="button" className={problem !== null ? "urgent" : ""} onClick={() => {
-            enter("editor");
-            setEditing(true);
-          }}>
-            <Icon name="fix" />Corriger
-            {doubts > 0 && <span className="count"><span className="hidden">, cases à vérifier : </span>{doubts}</span>}
-          </button>
           <PhotoButton onPhoto={openPhoto}><Icon name="photo" />Photo</PhotoButton>
+          {/* In the middle, what to do next */}
+          {toCheck ? (
+            <>
+              <button type="button" className="main check" onClick={openEditor}><Icon name="fix" />Vérifier {doubts} case{doubts > 1 ? "s" : ""}</button>
+              <button type="button" onClick={startLive}><Icon name="camera" />Filmer</button>
+            </>
+          ) : (
+            <>
+              {mode === "live"
+                ? <button type="button" className="main" onClick={solver.freeze} disabled={tracked === null}><Icon name="freeze" />Figer</button>
+                : <button type="button" className="main" onClick={startLive}><Icon name="camera" />Filmer</button>}
+              <button type="button" disabled={loading} onClick={openEditor}>
+                <Icon name="fix" />Corriger
+                {doubts > 0 && <span className="count"><span className="hidden">, cases à vérifier : </span>{doubts}</span>}
+              </button>
+            </>
+          )}
         </nav>
       </div>
 
@@ -157,6 +187,9 @@ export const App = () => {
           confidence={tracked?.confidence ?? EMPTY.map(() => 1)}
           turn={tracked === null ? "w" : turnOf(tracked.fen)}
           whiteBelow={below}
+          photo={photo}
+          corners={seen?.corners ?? null}
+          tip={low ? "Astuce : prends la photo de plus haut." : cut ? "Astuce : laisse une marge autour du plateau." : ""}
           onCancel={() => history.back()}
           onDone={(squares, turn, quarters) => {
             solver.correct(squares, turn, quarters);

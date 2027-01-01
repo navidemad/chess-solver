@@ -45,8 +45,8 @@ ses poids.
 
 ## Limites
 
-- Le modèle se trompe parfois d'une case, même en étant sûr de lui. « Diagramme » sert à vérifier, et
-  « Corriger » à rectifier ; en mode caméra, la correction est retenue.
+- Le modèle se trompe parfois d'une case, même en étant sûr de lui. Sur une photo, « Vérifier »
+  passe en revue les cases douteuses ; « Corriger » sert à rectifier les autres ; en mode caméra, la correction est retenue.
 - Filmé très bas, le plateau a des pièces cachées derrière d'autres : l'app demande alors de monter le téléphone.
 - Avec des pièces au dessin inhabituel, la lecture se trompe souvent. Avec très peu de pièces, elle peut se tromper de
   sens : « Corriger » permet de tourner le plateau.

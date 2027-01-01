@@ -94,12 +94,13 @@ export class BoardReader {
   }
 
   /** Reads a still image in every framing, as there is no next image to make up for a mistake. */
-  async readPhoto(photo: Photo): Promise<{ corners: Corners<Point>; reads: Probabilities[] } | null> {
+  async readPhoto(photo: Photo, onProgress: (corners: Corners<Point>, share: number) => void = () => {}): Promise<{ corners: Corners<Point>; reads: Probabilities[] } | null> {
     const frame = new Frame(photo);
     const place = await this.#find(frame);
     if (place === null) return null;
     const reads: Aligned[] = [];
-    for (const framing of FRAMINGS) {
+    for (const [i, framing] of FRAMINGS.entries()) {
+      onProgress(place.corners, i / FRAMINGS.length);
       const read = await this.#readAt(frame, place.corners, framing);
       if (read === null) continue;
       reads.push(read);

@@ -43,6 +43,35 @@ export const endOf = (fen: string): string | null => {
   return position.isInsufficientMaterial() ? "Nulle : matériel insuffisant" : null;
 };
 
+interface WaitingProps {
+  live: boolean;
+  loading: boolean;
+  /** Whether the board has been found in the image. */
+  found: boolean;
+  /** How much of a photo is read, from 0 to 1. */
+  progress: number;
+}
+
+/** What is being done until the first advice, in its place and of its size. */
+export const Waiting = ({ live, loading, found, progress }: WaitingProps) => {
+  const steps = [...(live ? ["Préparer la caméra"] : []), "Repérer l'échiquier", "Reconnaître les pièces", "Chercher les meilleurs coups"];
+  const current = (live && !loading ? 1 : 0) + (found ? 1 : 0);
+  return (
+    <>
+      <div className="balance reading"><div style={{ width: `${100 * (found ? 0.15 + 0.85 * progress : 0.05)}%` }} /></div>
+      <ol className="steps-done">
+        {steps.map((step, i) => (
+          <li key={step} className={i < current ? "done" : i === current ? "current" : ""} aria-current={i === current ? "step" : undefined}>
+            <span className="dot">{i < current && <Icon name="check" />}</span>
+            {step}
+          </li>
+        ))}
+      </ol>
+      {loading && <p className="late">La première fois est plus longue : l'app se télécharge.</p>}
+    </>
+  );
+};
+
 const sentence = (reasons: readonly string[]): string =>
   reasons.map((reason, i) => (i === 0 ? reason : reason.charAt(0).toLowerCase() + reason.slice(1))).join(", ");
 
@@ -81,12 +110,12 @@ export const Advised = ({ fen, advice, chosen, next, followed, onFollow, onTurn 
               <strong className={`quality-${chosen.quality}`}>{QUALITIES[chosen.quality].name}</strong>
               <span>{sentence(chosen.reasons)}</span>
             </span>
+            <Icon name="path" />
             <span className="next">
               <span className="hidden">Voir la suite sur l'échiquier : </span>
               {next.map(({ number, french, ours }) => (
                 <span key={number}><b className={ours ? "ours" : "theirs"}>{number}</b><Move french={french} white={ours === white} /></span>
               ))}
-              <Icon name="path" />
             </span>
           </button>
           <div className="others">

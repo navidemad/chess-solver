@@ -13,6 +13,8 @@ export interface Window extends Size {
 /** Room kept around the board, as parts of its size. There is more above, where the far pieces stand out. */
 const MARGIN = 0.06;
 const ABOVE = 0.14;
+/** The corners are placed this roughly, as a part of the image. */
+const CUT = 0.01;
 
 /** A window of the screen's shape, centred on a box and holding all of it. */
 const around = (box: Window, screen: Size): Window => {
@@ -36,9 +38,16 @@ export const closeUp = (image: Size, screen: Size, corners: Corners<Point> | nul
   const ys = corners.map(([, y]) => y);
   const [left, top, right, bottom] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   const [w, h] = [right - left, bottom - top];
-  const shown = around({ x: left - MARGIN * w, y: top - ABOVE * h, width: w * (1 + 2 * MARGIN), height: h * (1 + ABOVE + MARGIN) }, screen);
+  // No further than the image: there is nothing to show there
+  const [x, y] = [Math.max(0, left - MARGIN * w), Math.max(0, top - ABOVE * h)];
+  const [width, height] = [Math.min(image.width, right + MARGIN * w) - x, Math.min(image.height, bottom + MARGIN * h) - y];
+  const shown = around({ x, y, width, height }, screen);
   return { ...shown, x: slide(shown.x, shown.width, image.width), y: slide(shown.y, shown.height, image.height) };
 };
+
+/** Whether a part of the board is out of the image, and its pieces with it. */
+export const isCut = ({ width, height }: Size, corners: Corners<Point>): boolean =>
+  corners.some(([x, y]) => x < -CUT * width || y < -CUT * height || x > (1 + CUT) * width || y > (1 + CUT) * height);
 
 /** Whether White's side is the one at the bottom of the image. */
 export const whiteBelow = ([a8, h8, h1, a1]: Corners<Point>): boolean => h1[1] + a1[1] >= a8[1] + h8[1];
