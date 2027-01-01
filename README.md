@@ -2,8 +2,9 @@
 
 **[Ouvrir l'app](https://navidemad.github.io/chess-solver/)** (à ouvrir sur un téléphone, puis « Sur l'écran d'accueil »)
 
-Filme un vrai échiquier avec ton téléphone : le meilleur coup s'affiche dessus, avec l'évaluation, les trois meilleures
-lignes et la menace adverse. Touche une ligne pour voir ses quatre prochains coups, numérotés sur l'échiquier. Tout tourne dans le navigateur, aucune image ne quitte le téléphone.
+Filme un vrai échiquier avec ton téléphone : le meilleur coup s'affiche dessus. Chaque coup proposé porte une icône de
+qualité (meilleur, seul bon coup, imprécis, gaffe…) et dit ce qu'il fait (« Attaque la dame »). Touche un coup pour voir
+la suite, numérotée sur l'échiquier. Tout tourne dans le navigateur, aucune image ne quitte le téléphone.
 
 Pour l'analyse et l'entraînement : se faire aider pendant une partie officielle ou en ligne est de la triche.
 
@@ -31,7 +32,8 @@ les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieur
 | Imposer les règles (un roi par camp, pas de pion sur les bords, promotions rares) | `src/vision/reading.ts` |
 | Ignorer les mains et le flou, suivre les coups et le trait, retenir les corrections | `src/vision/positionTracker.ts` |
 | Calculer les coups | `src/engine/engine.ts` |
-| Poser les flèches en perspective sur l'image | `src/vision/geometry.ts`, `src/ui/Overlay.tsx` |
+| Poser les flèches en perspective sur l'image | `src/vision/geometry.ts`, `src/ui/Marks.tsx` |
+| Juger chaque coup (seuils de Lichess) et dire ce qu'il fait | `src/chess/advice.ts` |
 
 Le gros du calcul est déjà en WebAssembly : le modèle (LiteRT), Stockfish et les règles des échecs. TypeScript ne fait
 que le lien et l'écran.
@@ -43,7 +45,7 @@ ses poids.
 
 ## Limites
 
-- Le modèle se trompe parfois d'une case, même en étant sûr de lui. « Montrer les pièces lues » sert à vérifier, et
+- Le modèle se trompe parfois d'une case, même en étant sûr de lui. « Diagramme » sert à vérifier, et
   « Corriger » à rectifier ; en mode caméra, la correction est retenue.
 - Filmé très bas, le plateau a des pièces cachées derrière d'autres : l'app demande alors de monter le téléphone.
 - Avec des pièces au dessin inhabituel, la lecture se trompe souvent. Avec très peu de pièces, elle peut se tromper de
