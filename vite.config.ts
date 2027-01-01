@@ -39,6 +39,22 @@ const vendorFiles = (): Plugin => ({
   }
 });
 
+/** Makes the recorder's worker load the model with ours, which also tries the GPU (see src/vision/fastestModel.ts). */
+const fastestModel = (): Plugin => ({
+  name: "fastest-model",
+  transform(code, id) {
+    if (!/@chesscam\/recorder\/dist\/vision\/worker\.js/.test(id)) return;
+    const load = "await loadAndCompile(modelUrl,";
+    if (code.split(load).length !== 2) this.error("The recorder's worker has changed: see how it now loads the model.");
+    return {
+      code: `import { getWebGpuDevice } from "@litertjs/core";
+import { loadFastest } from ${JSON.stringify(join(import.meta.dirname, "src/vision/fastestModel.ts"))};
+${code.replace(load, "await loadFastest({ loadAndCompile, getWebGpuDevice, Tensor }, modelUrl,")}`,
+      map: null
+    };
+  }
+});
+
 // Lets the model run on several threads (SharedArrayBuffer). Without these headers it still works, more slowly. Online,
 // where the host cannot send them, public/sw.js adds them.
 const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-Embedder-Policy": "require-corp" };
@@ -46,14 +62,14 @@ const ISOLATION = { "Cross-Origin-Opener-Policy": "same-origin", "Cross-Origin-E
 export default defineConfig({
   // Relative addresses, so that the site works from any folder of any host
   base: "./",
-  plugins: [react(), vendorFiles()],
+  plugins: [react(), vendorFiles(), fastestModel()],
   define: {
     LITERT_PATH: JSON.stringify(`${VENDOR[0].path}/`),
     STOCKFISH_PATH: JSON.stringify(`${VENDOR[1].path}/`)
   },
   // Pre-bundling would separate the recorder from the worker file it loads next to itself
   optimizeDeps: { exclude: ["@chesscam/recorder"] },
-  worker: { format: "es" },
+  worker: { format: "es", plugins: () => [fastestModel()] },
   server: { headers: ISOLATION },
   preview: { headers: ISOLATION }
 });

@@ -1,3 +1,8 @@
+Changed for this app: chesscam-mobilenetv4-320-v6-cal-int8-webgpu.tflite is
+chesscam-mobilenetv4-320-v6-cal-int8.tflite with one reshape added so that it
+runs on WebGPU (tools/flatten-head.py). The weights are the same. The original
+notice follows.
+
 MobileNetV4 encoder (chesscam-mobilenetv4-320-v5-cal-fp16.tflite,
 chesscam-mobilenetv4-320-v5-cal-fp32.safetensors,
 chesscam-mobilenetv4-320-v6-cal-int8.tflite,

@@ -26,6 +26,7 @@ les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieur
 | --- | --- |
 | Trouver le plateau, le recadrer, lire les 64 cases | `src/vision/boardReader.ts` |
 | Redresser l'image d'un plateau vu de côté | `src/vision/framing.ts`, `src/vision/frame.ts` |
+| Faire tourner le modèle sur la puce graphique si elle est plus rapide | `src/vision/fastestModel.ts` |
 | Filmer, et lire chaque image avec un cadrage différent | `src/vision/film.ts` |
 | Imposer les règles (un roi par camp, pas de pion sur les bords, promotions rares) | `src/vision/reading.ts` |
 | Ignorer les mains et le flou, suivre les coups et le trait, retenir les corrections | `src/vision/positionTracker.ts` |
@@ -33,7 +34,12 @@ les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieur
 | Poser les flèches en perspective sur l'image | `src/vision/geometry.ts`, `src/ui/Overlay.tsx` |
 
 Le gros du calcul est déjà en WebAssembly : le modèle (LiteRT), Stockfish et les règles des échecs. TypeScript ne fait
-que le lien et l'écran. Mesuré sur un Mac pour une image : 25 ms pour le modèle, 7 ms pour tout le reste.
+que le lien et l'écran.
+
+Au démarrage, le modèle est essayé sur le processeur et sur la puce graphique (WebGPU). La puce n'est gardée que si elle
+est plus rapide et donne les mêmes résultats ; si elle lâche en route, le processeur prend le relais. Sur un Mac, une
+image prend 4 ms au lieu de 22. Le fichier du modèle a été adapté pour WebGPU avec `tools/flatten-head.py`, sans changer
+ses poids.
 
 ## Limites
 
