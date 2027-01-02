@@ -10,18 +10,27 @@ export interface Framing {
   straight: boolean;
 }
 
-/**
- * The model changes its mind about a hard square with the framing, far more than from one image to the next, so these
- * are read in turn and averaged. Half are straightened: on photos taken from the side, that halves the mistakes.
- */
-export const FRAMINGS: readonly Framing[] = (
+/** Every board is read in turn in this many ways. */
+export const FRAMING_COUNT = 12;
+const PLAIN: readonly Framing[] = (
   [
-    [0.15, 0, 0], [0.08, 0, 0], [0.22, 0, 0], [0.15, 0.06, 0], [0.22, -0.06, 0], [0.22, 0, 0.06]
+    [0.15, 0, 0], [0.08, 0, 0], [0.22, 0, 0], [0.15, 0.06, 0], [0.22, -0.06, 0], [0.22, 0, 0.06],
+    [0.08, 0.04, 0], [0.15, -0.06, 0], [0.3, 0, 0], [0.08, -0.04, 0], [0.22, 0.06, 0], [0.15, 0, 0.06]
   ] as const
-).flatMap(([pad, dx, dy], i) => [
-  { pad, dx, dy, straight: false },
+).map(([pad, dx, dy]) => ({ pad, dx, dy, straight: false }));
+const MIXED = PLAIN.slice(0, FRAMING_COUNT / 2).flatMap((framing, i): Framing[] => [
+  framing,
   { pad: [0.15, 0.08, 0.22][i % 3] ?? 0.15, dx: i < 3 ? 0 : 0.03, dy: 0, straight: true }
 ]);
+/** Under this tallness, a board is seen from the side. */
+const SIDE = 0.6;
+
+/**
+ * The model changes its mind about a hard square with the framing, far more than from one image to the next, so these
+ * are read in turn and averaged. From the side, half are straightened, which halves the mistakes. From higher up that
+ * would only make the pieces lean.
+ */
+export const framingsFor = (corners: Corners<Point>): readonly Framing[] => (tallness(corners) < SIDE ? MIXED : PLAIN);
 
 const box = (corners: Corners<Point>): Roi => {
   const xs = corners.map(([x]) => x);

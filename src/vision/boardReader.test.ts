@@ -2,7 +2,7 @@ import type { Corners, Point } from "@chesscam/recorder";
 import { describe, expect, it } from "vitest";
 import { type Aligned, Place } from "./boardReader";
 import { checkerScore } from "./frame";
-import { straighten } from "./framing";
+import { FRAMING_COUNT, framingsFor, straighten } from "./framing";
 import { rotateCorners } from "./geometry";
 
 const SIZE = 160;
@@ -42,6 +42,17 @@ describe("Place", () => {
     const place = new Place(BOARD, 2);
     for (const turns of [1, 1, 1, 2]) place.vote(vote(turns));
     expect(place.turns).toBe(2);
+  });
+});
+
+describe("framingsFor", () => {
+  const LOW: Corners<Point> = [[300, 400], [700, 400], [900, 700], [100, 700]];
+  it("straightens only boards seen from the side, as from above it makes the pieces lean", () => {
+    expect(framingsFor(BOARD).some((f) => f.straight)).toBe(false);
+    expect(framingsFor(LOW).some((f) => f.straight)).toBe(true);
+  });
+  it("gives as many reads to both, which the first advice waits for", () => {
+    for (const corners of [BOARD, LOW]) expect(framingsFor(corners)).toHaveLength(FRAMING_COUNT);
   });
 });
 

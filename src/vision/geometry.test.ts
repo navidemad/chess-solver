@@ -1,6 +1,6 @@
 import type { Corners, Point } from "@chesscam/recorder";
 import { describe, expect, it } from "vitest";
-import { arrowOutline, mapping, projection, rotateCorners, steady, turnsBetween } from "./geometry";
+import { arrowOutline, leanOf, mapping, projection, rotateCorners, steady, turnsBetween } from "./geometry";
 
 // A board seen at an angle: the far side is shorter
 const CORNERS: Corners<Point> = [[300, 200], [700, 200], [900, 700], [100, 700]];
@@ -24,6 +24,25 @@ describe("projection", () => {
 
   it("works on a board seen from straight above, where there is no perspective", () => {
     near(projection([[0, 0], [80, 0], [80, 80], [0, 80]])(4, 2), [40, 20]);
+  });
+});
+
+describe("leanOf", () => {
+  const [width, height] = [1000, 1000];
+  const turned = (degrees: number) => {
+    const [cos, sin] = [Math.cos((degrees * Math.PI) / 180), Math.sin((degrees * Math.PI) / 180)];
+    return CORNERS.map(([x, y]) => [500 + (x - 500) * cos - (y - 500) * sin, 500 + (x - 500) * sin + (y - 500) * cos]) as Corners<Point>;
+  };
+  const degrees = (corners: Corners<Point>) => (leanOf(corners, width, height) * 180) / Math.PI;
+
+  it("finds the pieces upright when the phone is held level, whichever side is White's", () => {
+    for (const quarters of [0, 1, 2, 3]) expect(degrees(rotateCorners(CORNERS, quarters))).toBeCloseTo(0, 3);
+  });
+  it("finds how far the phone was turned, even upside down", () => {
+    for (const angle of [30, -50, 90, 170]) expect(degrees(turned(angle))).toBeCloseTo(angle, 3);
+  });
+  it("turns nothing from straight above, where pieces point nowhere", () => {
+    expect(degrees([[200, 210], [800, 200], [800, 800], [200, 800]])).toBe(0);
   });
 });
 
