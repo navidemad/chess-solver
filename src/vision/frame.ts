@@ -17,6 +17,7 @@ const screen = (): { canvas: Photo; context: CanvasRenderingContext2D } => {
 // One of each for the page, as a canvas for each image would fill a phone's memory
 let copy: ReturnType<typeof screen> | null = null;
 let straight: ReturnType<typeof screen> | null = null;
+let turned: ReturnType<typeof screen> | null = null;
 
 /** One image of the camera or a photo, with its pixels, which are only fetched when asked for. */
 export class Frame {
@@ -37,6 +38,33 @@ export class Frame {
       this.#pixels = copy.context.getImageData(0, 0, width, height);
     }
     return this.#pixels;
+  }
+
+  /**
+   * The whole image turned by `angle`, clockwise. Good until the next call. Around it, its edges are stretched, as black
+   * next to a board framed too tightly is taken for a part of the pieces.
+   */
+  turn(angle: number): { frame: Frame; to: Projection; back: Projection } {
+    turned ??= screen();
+    const { canvas, context } = turned;
+    const { videoWidth: w, videoHeight: h } = this.source;
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const width = Math.ceil(w * Math.abs(cos) + h * Math.abs(sin));
+    const height = Math.ceil(w * Math.abs(sin) + h * Math.abs(cos));
+    canvas.width = canvas.videoWidth = width;
+    canvas.height = canvas.videoHeight = height;
+    context.setTransform(cos, sin, -sin, cos, width / 2, height / 2);
+    const [x, y] = [-w / 2, -h / 2];
+    for (const [sx, sy, sw, sh, dx, dy, dw, dh] of [
+      [0, 0, w, 1, x, y - height, w, height], [0, h - 1, w, 1, x, -y, w, height],
+      [0, 0, 1, h, x - width, y, width, h], [w - 1, 0, 1, h, -x, y, width, h],
+      [0, 0, w, h, x, y, w, h]
+    ] as const) context.drawImage(this.source, sx, sy, sw, sh, dx, dy, dw, dh);
+    return {
+      frame: new Frame(canvas),
+      to: (u, v) => [(u + x) * cos - (v + y) * sin + width / 2, (u + x) * sin + (v + y) * cos + height / 2],
+      back: (u, v) => [(u - width / 2) * cos + (v - height / 2) * sin - x, (v - height / 2) * cos - (u - width / 2) * sin - y]
+    };
   }
 
   /**

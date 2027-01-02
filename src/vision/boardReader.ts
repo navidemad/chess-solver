@@ -1,7 +1,7 @@
 import { type Corners, type Detection, loadModel, type Model, type Point, type Roi } from "@chesscam/recorder";
 import { checkerScore, Frame, type Photo, type Source, STRAIGHT_SIZE } from "./frame";
-import { cropAround, type Framing, FRAMINGS, isLow, straighten } from "./framing";
-import { averageCorners, rotateCorners, turnsBetween } from "./geometry";
+import { cropAround, type Framing, FRAMING_COUNT, framingsFor, isLow, straighten } from "./framing";
+import { averageCorners, leanOf, type Projection, rotateCorners, turnsBetween } from "./geometry";
 import { type Probabilities, rotate } from "./reading";
 
 const MODEL_URL = "models/chesscam-mobilenetv4-320-v6-cal-int8-webgpu.tflite";
@@ -11,6 +11,9 @@ const LOST_MS = 2500;
 const SURE_PLACE = 0.6;
 /** Above it, light and dark squares alternate well enough to prove that the board is there: wrong places reach 0.5. */
 const CHECKERED = 0.65;
+
+/** How far from upright the pieces may lean in the image, in radians, before it is turned for them to stand. */
+const MAX_LEAN = Math.PI / 12;
 
 export interface BoardRead {
   corners: Corners<Point>;
@@ -44,7 +47,7 @@ export class Place {
 
   vote({ turns, weight }: Aligned): void {
     // Once every framing has voted the side is settled, so that the user can turn the board for good
-    if (this.#count++ < FRAMINGS.length) this.#votes[turns] = (this.#votes[turns] ?? 0) + weight;
+    if (this.#count++ < FRAMING_COUNT) this.#votes[turns] = (this.#votes[turns] ?? 0) + weight;
   }
 
   get turns(): number {
@@ -57,6 +60,16 @@ export class Place {
     return { corners: rotateCorners(corners, this.turns), probabilities: rotate(probabilities, this.turns) };
   }
 }
+
+const move = (corners: Corners<Point>, by: Projection) => corners.map(([x, y]) => by(x, y)) as Corners<Point>;
+
+/** The image as it would be with the phone held level: the model misreads pieces that lean, bishops first. */
+const level = (frame: Frame, corners: Corners<Point>): { frame: Frame; corners: Corners<Point>; back: Projection } => {
+  const lean = leanOf(corners, frame.source.videoWidth, frame.source.videoHeight);
+  if (Math.abs(lean) < MAX_LEAN) return { frame, corners, back: (x, y) => [x, y] };
+  const turned = frame.turn(-lean);
+  return { frame: turned.frame, corners: move(corners, turned.to), back: turned.back };
+};
 
 /** Finds the board in an image, then reads it from closer: a small board is misread in the whole image. */
 export class BoardReader {
@@ -82,7 +95,8 @@ export class BoardReader {
       this.#seen = performance.now();
     }
     const place = this.#place;
-    const read = await this.#readAt(frame, place.corners, FRAMINGS[this.#reads++ % FRAMINGS.length] as Framing);
+    const upright = level(frame, place.corners);
+    const read = await this.#readAt(upright, framingsFor(upright.corners)[this.#reads++ % FRAMING_COUNT] as Framing);
     if (read === null) {
       if (performance.now() - this.#seen > LOST_MS) this.#place = null;
       return null;
@@ -98,10 +112,11 @@ export class BoardReader {
     const frame = new Frame(photo);
     const place = await this.#find(frame);
     if (place === null) return null;
+    const upright = level(frame, place.corners);
     const reads: Aligned[] = [];
-    for (const [i, framing] of FRAMINGS.entries()) {
-      onProgress(place.corners, i / FRAMINGS.length);
-      const read = await this.#readAt(frame, place.corners, framing);
+    for (const [i, framing] of framingsFor(upright.corners).entries()) {
+      onProgress(place.corners, i / FRAMING_COUNT);
+      const read = await this.#readAt(upright, framing);
       if (read === null) continue;
       reads.push(read);
       place.vote(read);
@@ -115,10 +130,14 @@ export class BoardReader {
     const rough = (await this.#detect(frame.source, null)).board;
     if (rough === null || rough.inliers < 40) return null;
     // The whole image places the board too roughly to frame it well
-    const near = (await this.#detect(frame.source, cropAround(rough.corners, FRAMINGS[0] as Framing))).board;
+    const near = (await this.#detect(frame.source, cropAround(rough.corners, { pad: 0.15, dx: 0, dy: 0 }))).board;
     if (near === null || near.inliers < 40) return null;
     if (!this.#isBoard(frame, near.corners, near.sigma)) return null;
-    return new Place(near.corners, checkerScore(frame.pixels, near.corners));
+    // Nor does the model place a tilted board well
+    const upright = level(frame, near.corners);
+    const again = upright.frame === frame ? null : (await this.#detect(upright.frame.source, cropAround(upright.corners, { pad: 0.22, dx: 0, dy: 0 }))).board;
+    const corners = again !== null && again.inliers >= 40 && again.sigma < near.sigma ? move(again.corners, upright.back) : near.corners;
+    return new Place(corners, checkerScore(frame.pixels, corners));
   }
 
   // The model also doubts when it cannot tell which side is White's: the squares themselves then show the board
@@ -126,13 +145,13 @@ export class BoardReader {
     return sigma <= SURE_PLACE || Math.abs(checkerScore(frame.pixels, corners)) >= CHECKERED;
   }
 
-  async #readAt(frame: Frame, board: Corners<Point>, framing: Framing): Promise<Aligned | null> {
+  async #readAt({ frame, corners: board, back: toImage }: ReturnType<typeof level>, framing: Framing): Promise<Aligned | null> {
     let detection: Detection;
     let corners: Corners<Point> | undefined;
     if (framing.straight) {
       const { image, back } = frame.redraw(straighten(board, framing, STRAIGHT_SIZE), !isLow(board));
       detection = await this.#detect(image, null);
-      corners = detection.board?.corners.map(([x, y]) => back(x, y)) as Corners<Point> | undefined;
+      corners = detection.board === null ? undefined : move(detection.board.corners, back);
     } else {
       detection = await this.#detect(frame.source, cropAround(board, framing));
       corners = detection.board?.corners;
@@ -141,7 +160,7 @@ export class BoardReader {
     const turns = turnsBetween(corners, board);
     if (turns === null || !this.#isBoard(frame, corners, detection.board.sigma)) return null;
     return {
-      corners: rotateCorners(corners, turns),
+      corners: move(rotateCorners(corners, turns), toImage),
       probabilities: rotate(detection.update, turns),
       turns: (4 - turns) % 4,
       weight: 1 / (0.1 + detection.board.sigma)

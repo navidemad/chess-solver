@@ -26,7 +26,7 @@ les deux en-têtes (COOP, COEP) qui permettent à la lecture d'utiliser plusieur
 | Étape | Code |
 | --- | --- |
 | Trouver le plateau, le recadrer, lire les 64 cases | `src/vision/boardReader.ts` |
-| Redresser l'image d'un plateau vu de côté | `src/vision/framing.ts`, `src/vision/frame.ts` |
+| Remettre l'image d'aplomb si le téléphone était tourné, et redresser un plateau vu de côté | `src/vision/geometry.ts`, `src/vision/framing.ts`, `src/vision/frame.ts` |
 | Faire tourner le modèle sur la puce graphique si elle est plus rapide | `src/vision/fastestModel.ts` |
 | Filmer, et lire chaque image avec un cadrage différent | `src/vision/film.ts` |
 | Imposer les règles (un roi par camp, pas de pion sur les bords, promotions rares) | `src/vision/reading.ts` |

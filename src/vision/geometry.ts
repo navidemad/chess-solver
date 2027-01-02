@@ -57,6 +57,32 @@ export const mapping = (from: Corners<Point>, to: Corners<Point>): Projection =>
   return (x, y) => apply(matrix, x, y);
 };
 
+/** How far a phone sees, for the longer side of its image. Only the direction of the pieces is drawn from it: near is enough. */
+const FOCAL = 1.2;
+/** The camera is too close to straight above the board for its pieces to point anywhere, under this sine of the angle. */
+const ABOVE = 0.1;
+
+/**
+ * Which way the pieces of a board point in the image: the angle from straight up, clockwise, in radians. It is 0 for a
+ * camera held level, or straight above the board.
+ */
+export const leanOf = (corners: Corners<Point>, width: number, height: number): number => {
+  const focal = FOCAL * Math.max(width, height);
+  const seen = corners.map(([x, y]) => [(x - width / 2) / focal, (y - height / 2) / focal]) as unknown as Corners<Point>;
+  // The sides of the board, and its middle, as the camera sees them in space
+  const [ax, bx, cx, ay, by, cy, az, bz, cz] = fromUnit(seen);
+  const size = Math.sqrt(Math.hypot(ax, ay, az) * Math.hypot(bx, by, bz));
+  const middle = [(ax + bx) / 2 + cx, (ay + by) / 2 + cy, (az + bz) / 2 + cz] as const;
+  const normal = [(ay * bz - az * by) / size, (az * bx - ax * bz) / size, (ax * by - ay * bx) / size] as const;
+  const depth = normal[0] * middle[0] + normal[1] * middle[1] + normal[2] * middle[2];
+  const facing = Math.abs(depth) / (Math.hypot(...normal) * Math.hypot(...middle));
+  if (Math.sqrt(Math.max(0, 1 - facing * facing)) < ABOVE) return 0;
+  // Up is the side of the board where the camera is
+  const up = (0.15 * -Math.sign(depth)) as number;
+  const top = middle.map((m, k) => m + up * (normal[k] ?? 0)) as [number, number, number];
+  return Math.atan2(top[0] / top[2] - middle[0] / middle[2], middle[1] / middle[2] - top[1] / top[2]);
+};
+
 /** How tall the board looks for its width: about 1 from above, under a half from low on the side. */
 export const tallness = (corners: Corners<Point>): number => {
   const side = (axis: 0 | 1) => Math.max(...corners.map((c) => c[axis])) - Math.min(...corners.map((c) => c[axis]));

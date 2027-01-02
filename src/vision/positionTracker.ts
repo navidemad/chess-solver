@@ -1,8 +1,9 @@
 import { fenFor, followMoves, type Problem, type Squares, squaresOf, type Turn, turnOf } from "../chess/board";
+import { FRAMING_COUNT } from "./framing";
 import { average, LABELS, likeliest, type Probabilities, type Reading, readBoard, rotate } from "./reading";
 
-/** Reads averaged together: one for each framing of the board (see FRAMINGS). */
-const WINDOW = 12;
+/** Reads averaged together: one for each framing of the board (see framingsFor). */
+const WINDOW = FRAMING_COUNT;
 /** The last reads, looked at on their own to notice that a piece has moved… */
 const RECENT = 3;
 /** …when they are this sure of something else than the average on two squares or more, as any move changes two. */
